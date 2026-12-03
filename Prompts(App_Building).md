@@ -42,7 +42,7 @@ STEP 5 — END OF TURN (CHOOSE EXACTLY ONE):
 
 ---
 
-## //𝐍𝐞𝐰-𝐓𝐚𝐬𝐤 𝐅𝐨𝐨𝐭𝐞𝐫 (𝐏𝐚𝐬𝐭𝐞 𝐚𝐭 𝐭𝐡𝐞 𝐛𝐨𝐭𝐭𝐨𝐦 𝐨𝐟 𝐀𝐍𝐘 𝐧𝐞𝐰 𝐭𝐚𝐬𝐤 — 𝐒𝐚𝐦𝐞 𝐂𝐡𝐚𝐭 𝐎𝐑 𝐍𝐞𝐰 𝐂𝐡𝐚𝐭):
+## 𝐍𝐞𝐰-𝐓𝐚𝐬𝐤 𝐅𝐨𝐨𝐭𝐞𝐫 (𝐏𝐚𝐬𝐭𝐞 𝐚𝐭 𝐭𝐡𝐞 𝐛𝐨𝐭𝐭𝐨𝐦 𝐨𝐟 𝐀𝐍𝐘 𝐧𝐞𝐰 𝐭𝐚𝐬𝐤 — 𝐒𝐚𝐦𝐞 𝐂𝐡𝐚𝐭 𝐎𝐑 𝐍𝐞𝐰 𝐂𝐡𝐚𝐭):
 add low credit mode (if below $1) -> Low-credit mode.
 ```text
 Follow active creditsafe Steps 1–5 strictly: parse into TODO_CONTINUATION.md first (skip only if tiny 1-file fix), execute tasks consecutively with minimal file reads & surgical edits, checkpoint - [x] BEFORE running AT MOST 1 fast syntax check (NO browser checks/builds), and end cleanly with Case A or Case B.
@@ -50,13 +50,13 @@ Follow active creditsafe Steps 1–5 strictly: parse into TODO_CONTINUATION.md f
 
 ---
 
-## //𝐂𝐡𝐚𝐭 𝐂𝐨𝐧𝐭𝐢𝐧𝐮𝐚𝐭𝐢𝐨𝐧 & 𝐂𝐫𝐚𝐬𝐡 𝐑𝐞𝐜𝐨𝐯𝐞𝐫𝐲 (𝐏𝐚𝐬𝐭𝐞 𝐀𝐋𝐎𝐍𝐄 𝐭𝐨 𝐫𝐞𝐬𝐮𝐦𝐞 𝐢𝐧 𝐒𝐚𝐦𝐞 𝐂𝐡𝐚𝐭, 𝐍𝐞𝐰 𝐂𝐡𝐚𝐭, 𝐎𝐑 𝐍𝐞𝐰 𝐀𝐜𝐜𝐨𝐮𝐧𝐭)://add low credit mode (if below $1) -> Low-credit mode.
+## 𝐂𝐡𝐚𝐭 𝐂𝐨𝐧𝐭𝐢𝐧𝐮𝐚𝐭𝐢𝐨𝐧 & 𝐂𝐫𝐚𝐬𝐡 𝐑𝐞𝐜𝐨𝐯𝐞𝐫𝐲 (𝐏𝐚𝐬𝐭𝐞 𝐀𝐋𝐎𝐍𝐄 𝐭𝐨 𝐫𝐞𝐬𝐮𝐦𝐞 𝐢𝐧 𝐒𝐚𝐦𝐞 𝐂𝐡𝐚𝐭, 𝐍𝐞𝐰 𝐂𝐡𝐚𝐭, 𝐎𝐑 𝐍𝐞𝐰 𝐀𝐜𝐜𝐨𝐮𝐧𝐭)://add low credit mode (if below $1) -> Low-credit mode.
 add low credit mode (if below $1) -> Low-credit mode.
 ```text
 Resume strictly per active creditsafe Steps 1–5: read TODO_CONTINUATION.md (or git status once if the last turn timed out/dropped), pick up from the first unchecked - [ ] item, continue smoothly with minimal reads & surgical edits, checkpoint - [x] BEFORE running AT MOST 1 fast syntax check (NO browser checks/builds), and end cleanly with Case A or Case B.
 ```
 
-# //𝐒𝐭𝐨𝐩 𝐂𝐨𝐝𝐞 𝐚𝐧𝐝 𝐒𝐚𝐯𝐞 𝐚𝐬 𝐆𝐈𝐓:
+## 𝐒𝐭𝐨𝐩 𝐂𝐨𝐝𝐞 𝐚𝐧𝐝 𝐒𝐚𝐯𝐞 𝐚𝐬 𝐆𝐈𝐓(In V0.app chat):
 ```text
 STOP all new coding. Check git status and git diff --stat once: if any partial edit leaves the app broken, cleanly revert only that incomplete edit. Update TODO_CONTINUATION.md with what is done (- [x]) vs remaining (- [ ]), commit and push to the working branch, and print a short RESUME LOG so I can continue in a new account.
 ```
@@ -84,22 +84,11 @@ zip -r project.zip . -x "node_modules/*" "target/*" ".git/*" ".next/*" "dist/*" 
 rm -f project.zip
 ```
 
-## //𝐌𝐞𝐫𝐠𝐢𝐧𝐠 𝐜𝐡𝐚𝐧𝐠𝐞𝐬 -> 𝐃𝐢𝐫𝐞𝐜𝐭 𝐩𝐮𝐬𝐡𝐢𝐧𝐠 𝐢𝐧𝐭𝐨 𝐭𝐡𝐞 𝐜𝐮𝐫𝐫𝐞𝐧𝐭 𝐛𝐫𝐚𝐧𝐜𝐡 𝐜𝐨𝐧𝐧𝐞𝐜𝐭𝐞𝐝 (𝐭𝐨𝐤𝐞𝐧𝐬 𝐫𝐞𝐪𝐮𝐢𝐫𝐞𝐝):
-
-```bash
-printf '%s\n' '#!/bin/bash' 'printf "Token: " && read -r T' 'P="https://"; G="github.com"' 'REM=$(git remote get-url origin | sed "s|\.git$||")' 'U=$(echo "$REM" | awk -F"/" "{print \$(NF-1)}")' 'R=$(echo "$REM" | awk -F"/" "{print \$NF}")' 'CUR=$(git branch --show-current)' 'echo "Repo: $U/$R | Active Branch: $CUR"' 'printf "\npush.sh\ntarget/\ndist/\nnode_modules/\n.next/\n.env*\n" >> .git/info/exclude' 'git add . && git commit -q -m "Update from v0" --allow-empty' 'git remote set-url origin "${P}${T}@${G}/${U}/${R}.git"' 'if [[ "$CUR" == v0/* ]]; then' '  B=$(curl -s -H "Authorization: Bearer $T" "${P}api.${G}/repos/${U}/${R}" | grep -o "\"default_branch\": *\"[^\"]*\"" | cut -d"\"" -f4)' '  B="${B:-rust-branch}"' '  git push -q -u origin "$CUR"' '  PR=$(curl -s -X POST -H "Authorization: Bearer $T" "${P}api.${G}/repos/${U}/${R}/pulls" -d "{\"title\":\"Update from v0\",\"head\":\"$CUR\",\"base\":\"$B\"}")' '  NUM=$(echo "$PR" | grep -o "\"number\": *[0-9]*" | head -n1 | tr -dc "0-9")' '  echo "PR #$NUM -> ${P}${G}/${U}/${R}/pull/${NUM}"' '  sleep 2 && curl -s -X PUT -H "Authorization: Bearer $T" "${P}api.${G}/repos/${U}/${R}/pulls/${NUM}/merge" -d "{\"merge_method\":\"squash\"}" | grep -o "\"merged\": *true" && git push -q origin --delete "$CUR"' 'else' '  git push -q -u origin "$CUR" && echo "Pushed directly to $CUR!"' 'fi' 'git remote set-url origin "${P}${G}/${U}/${R}.git"' > push.sh && bash push.sh
-```
-
-
-
-
-
-
 
 
 ---
 
-## (𝗙𝗼𝗿 𝗩𝟬.𝗔𝗣𝗣)
+## 𝗦𝗬𝗦𝗧𝗘𝗠 𝗢𝗩𝗘𝗥𝗥𝗜𝗗𝗘 — 𝗦𝗜𝗡𝗚𝗟𝗘-𝗙𝗜𝗟𝗘 𝗠𝗢𝗗𝗘: (𝗙𝗼𝗿 𝗩𝟬.𝗔𝗣𝗣)
 
 ```text
 𝗦𝗬𝗦𝗧𝗘𝗠 𝗢𝗩𝗘𝗥𝗥𝗜𝗗𝗘 — 𝗦𝗜𝗡𝗚𝗟𝗘-𝗙𝗜𝗟𝗘 𝗠𝗢𝗗𝗘:
@@ -128,13 +117,6 @@ Okay, so now are there any sort of garbage files over here? Like you have seen a
 ```text
 Now, lastly, I will please tell you to do is that if in this application if any small bugs, the tiniest bugs, whatever bugs and errors which is present in this code entirely, check through each and every code and check if any errors and problems are there, please debug it and fix it accordingly so that it runs like the entire application runs smoothly and very optimized way without having any issues or errors respectively. 
 ```
-
-```text
-1st do is delete all the files which is present in the root directly, except the [name of the zip file].zip
-2nd is then the [name of the zip file].zip, extract it, put all the contents, every contents to the root directory
-3rd and last is finally delete the [name of the zip file].zip
-```
-
 ---
 
 ## 𝗙𝗢𝗥 𝗙𝗜𝗡𝗗𝗜𝗡𝗚 𝗘𝗥𝗥𝗢𝗥𝗦 𝗨𝗦𝗜𝗡𝗚 𝗟𝗜𝗚𝗛𝗧𝗛𝗢𝗨𝗦𝗘 𝗥𝗘𝗣𝗢𝗥𝗧 (𝗨𝗦𝗜𝗡𝗚 𝗖𝗛𝗥𝗢𝗠𝗘𝗗𝗘𝗩 𝗧𝗢𝗢𝗟𝗦 - 𝗙𝟭𝟮):
