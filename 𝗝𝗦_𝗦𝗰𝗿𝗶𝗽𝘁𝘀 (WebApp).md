@@ -1,4 +1,4 @@
-# Discord Asset Management & Automation Suite
+## 1. Discord Asset Management & Automation Suite
 
 A comprehensive collection of browser console scripts and zero-`localStorage` bookmarklets to extract, optimize, manage, import, refresh, and batch-clean Discord custom emojis and favorite GIFs/WebPs.
 
@@ -1347,44 +1347,7 @@ Hosts your `.gif` and `.webp` library in a **Public GitHub repository** (non-exp
   console.log("Copied to clipboard! Now paste into the Discord importer script.");
 })();
 ```
-
-</details>
-
-</details>
-
 ---
-
-### Bonus: One-Click Bookmarklets (Zero `localStorage` / No DevTools Needed)
-
-Save any line below as a Chrome Bookmark URL on your Bookmarks bar.
-
-#### 1. `GitHub -> API` *(Click while on any GitHub repo)*
-<details>
-<summary>Click to expand bookmarklet</summary>
-
-```javascript
-javascript:(()=>{const p=location.pathname.split("/").filter(Boolean);if(p.length>=2)location.href=`https://api.github.com/repos/${p[0]}/${p[1]}/git/trees/main?recursive=1`;})();void 0;
-```
-
-</details>
-
-#### 2. `Copy GitHub GIFs` *(Click while on the `api.github.com` tree page)*
-<details>
-<summary>Click to expand bookmarklet</summary>
-
-```javascript
-javascript:(()=>{const p=location.pathname.split("/"),u=p[2],r=p[3],b=p[6]||"main",raw=document.querySelector("pre")?.textContent||document.body.innerText,d=JSON.parse(raw.slice(raw.indexOf("{"))),urls=(d.tree||[]).filter(f=>f.type==="blob"&&/\.(gif|webp|mp4|webm)$/i.test(f.path)).sort((a,c)=>a.path.localeCompare(c.path,void 0,{numeric:true})).map(f=>`https://raw.githubusercontent.com/${u}/${r}/${b}/`+f.path.split("/").map(encodeURIComponent).join("/")),out=JSON.stringify(urls);navigator.clipboard.writeText(out).then(()=>alert(`Copied ${urls.length} GIF links!`),()=>prompt(`Copy these ${urls.length} links:`,out));})();void 0;
-```
-
-</details>
-
-#### 3. `Import Discord GIFs` *(Click on Discord Web)*
-<details>
-<summary>Click to expand bookmarklet</summary>
-
-```javascript
-javascript:(async()=>{const raw=prompt("Paste your copied GitHub JSON links:");if(!raw)return;let URLS;try{URLS=JSON.parse(raw);}catch{return alert("Invalid JSON! Make sure you pasted the [...] list.");}const reqs=[];window.webpackChunkdiscord_app.push([[Symbol()],{},r=>reqs.push(r)]);window.webpackChunkdiscord_app.pop();const wp=reqs.sort((a,b)=>Object.keys(b?.c||{}).length-Object.keys(a?.c||{}).length)[0];if(!wp?.c)return alert("Failed to hook Discord.");const cands=[],seen=new Set(),add=o=>{if(!o||(typeof o!=="object"&&typeof o!=="function")||o===window||o===document||o===DOMTokenList.prototype||seen.has(o))return;seen.add(o);cands.push(o);},scan=e=>{add(e);if(!e||typeof e!=="object")return;let ks=[];try{ks=Object.keys(e);}catch{return;}for(const k of ks){let v;try{v=e[k];}catch{continue;}add(v);if(v&&typeof v==="object"){let ks2=[];try{ks2=Object.keys(v);}catch{continue;}for(const k2 of ks2){try{add(v[k2]);}catch{}}}}};for(const m of Object.values(wp.c))scan(m?.exports);const findSafe=fn=>cands.find(x=>{try{return x?.__notARealProp123__===void 0&&fn(x);}catch{return false;}});let FS=findSafe(x=>x?.ProtoClass?.typeName?.endsWith(".FrecencyUserSettings")&&typeof x?.updateAsync==="function");if(!FS&&wp.m){for(const[id,fac]of Object.entries(wp.m)){try{const s=fac.toString();if((s.includes("FrecencyUserSettings")&&s.includes("ProtoClass"))||(s.includes("favoriteGifs")&&s.includes("updateAsync")))scan(wp(id));}catch{}}FS=findSafe(x=>x?.ProtoClass?.typeName?.endsWith(".FrecencyUserSettings")&&typeof x?.updateAsync==="function");}if(!FS)return alert("Could not find FrecencyUserSettings.");const delay=findSafe(x=>typeof x?.INFREQUENT_USER_ACTION==="number");if(typeof FS.loadIfNecessary==="function")await FS.loadIfNecessary();const getSz=u=>new Promise(res=>{const t=setTimeout(()=>res({width:400,height:400}),1500),i=new Image();i.onload=()=>{clearTimeout(t);res({width:i.naturalWidth||400,height:i.naturalHeight||400});};i.onerror=()=>{clearTimeout(t);res({width:400,height:400});};i.src=u;});const clean=[...new Set(URLS.map(u=>String(u).trim()).filter(Boolean))],items=[];for(const u of clean){const c=u.split("?")[0].toLowerCase(),vid=c.endsWith(".mp4")||c.endsWith(".webm"),d=vid?{width:480,height:270}:await getSz(u);items.push({u,f:vid?2:1,...d});}let addC=0,skipC=0;await FS.updateAsync("favoriteGifs",fav=>{if(!fav.gifs)fav.gifs={};let max=Object.values(fav.gifs).reduce((m,g)=>Math.max(m,g?.order??0),0);for(const it of items){if(it.u in fav.gifs){skipC++;continue;}max+=1;fav.gifs[it.u]={format:it.f,src:it.u,width:it.width,height:it.height,order:max};addC++;}},delay?.INFREQUENT_USER_ACTION);alert(`Done! Added ${addC} new GIF(s), skipped ${skipC} duplicate(s).`);})();void 0;
-```
 
 </details>
 
