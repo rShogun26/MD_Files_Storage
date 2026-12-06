@@ -2,10 +2,9 @@
 https://www.skills.google/focuses/2794?parent=catalog (Google Temp Mail (45 MINS))   
 https://www.temporam.com  
 https://tempmailo.com/  
-https://mailporary.com/  
 https://tempmail.world/  
 https://temp-mail.asia/  
-https://tmailor.com/  
+https://tmailgo.com/  
 https://tempmail.ing/  
 https://edumailfree.com/  
 https://openinbox.io  
