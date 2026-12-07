@@ -89,7 +89,7 @@ Automatically detects, expands, and downloads an entire sticker pack from **SigS
 
 ---
 
-## 6. Course Helper — iGOT Karmayogi
+## 6. Course Helper — iGOT Karmayogi (Bookmarklet)
 
 Automates course progression and provides optional AI-assisted assessment features on iGOT Karmayogi.
 
