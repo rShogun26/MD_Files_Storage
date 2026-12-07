@@ -1,0 +1,237 @@
+<!DOCTYPE html>
+<html>
+<head>
+  <meta charset="UTF-8">
+  <style>
+    body {
+      width: 310px;
+      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+      background: #181825;
+      color: #ffffff;
+      padding: 14px;
+      margin: 0;
+    }
+    .header {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      border-bottom: 1px solid #313244;
+      padding-bottom: 8px;
+      margin-bottom: 10px;
+    }
+    .header h3 {
+      margin: 0;
+      font-size: 14px;
+      font-weight: 700;
+    }
+    .header-actions {
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+    }
+    .btn-settings {
+      display: inline-flex;
+      align-items: center;
+      gap: 5px;
+      padding: 4px 8px;
+      background: #1e1e2e;
+      border: 1px solid #313244;
+      border-radius: 6px;
+      color: #cdd6f4;
+      font-size: 11px;
+      font-weight: 600;
+      cursor: pointer;
+    }
+    .btn-settings:hover,
+    .btn-settings[aria-expanded="true"] {
+      background: #313244;
+      border-color: #585b70;
+      color: #ffffff;
+    }
+    .btn-settings svg {
+      width: 14px;
+      height: 14px;
+      flex-shrink: 0;
+    }
+    .settings-box {
+      background: #1e1e2e;
+      border: 1px solid #313244;
+      border-radius: 6px;
+      padding: 10px;
+      margin-bottom: 12px;
+      display: flex;
+      flex-direction: column;
+      gap: 8px;
+    }
+    .settings-box[hidden] {
+      display: none;
+    }
+    .quality-group {
+      display: grid;
+      grid-template-columns: repeat(3, 1fr);
+      gap: 6px;
+    }
+    .quality-btn {
+      padding: 6px 4px;
+      background: #11111b;
+      border: 1px solid #45475a;
+      border-radius: 5px;
+      color: #cdd6f4;
+      font-size: 12px;
+      font-weight: 600;
+      cursor: pointer;
+    }
+    .quality-btn[aria-checked="true"] {
+      background: #3b82f6;
+      border-color: #60a5fa;
+      color: #ffffff;
+    }
+    .setting-row { display: flex; flex-direction: column; gap: 3px; }
+    .setting-row label { font-size: 11px; color: #a6adc8; font-weight: 600; }
+    select {
+      background: #11111b;
+      color: #fff;
+      border: 1px solid #45475a;
+      border-radius: 4px;
+      padding: 6px;
+      font-size: 12px;
+      outline: none;
+      cursor: pointer;
+    }
+    .btn-group { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
+    button {
+      padding: 10px 8px;
+      border: none;
+      border-radius: 6px;
+      font-weight: bold;
+      font-size: 12px;
+      cursor: pointer;
+      color: white;
+      transition: opacity 0.15s;
+    }
+    button:hover { opacity: 0.9; }
+    button:disabled { opacity: 0.4; cursor: not-allowed; }
+    .btn-full { background: #3b82f6; }
+    .btn-middle { background: #10b981; }
+    .btn-visible { background: #0ea5e9; }
+    .btn-region { background: #8b5cf6; }
+    .btn-stop { grid-column: span 2; background: #f43f5e; display: none; }
+    #status {
+      margin-top: 10px;
+      font-size: 11px;
+      text-align: center;
+      color: #cbd5e1;
+      display: none;
+      line-height: 1.4;
+      white-space: pre-line;
+    }
+    #export-section {
+      display: none;
+      margin-top: 12px;
+      border-top: 1px solid #313244;
+      padding-top: 12px;
+    }
+    #preview-box {
+      max-height: 140px;
+      overflow-y: auto;
+      border: 1px solid #45475a;
+      border-radius: 4px;
+      margin-bottom: 10px;
+      background: #000;
+      cursor: pointer;
+    }
+    #preview-img { width: 100%; display: block; }
+    .export-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
+    .btn-viewer { grid-column: span 2; background: #6366f1; }
+    .btn-copy { grid-column: span 2; background: #8b5cf6; }
+    .btn-png { background: #f59e0b; }
+    .btn-pdf { background: #ef4444; }
+  </style>
+</head>
+<body>
+  <div class="header">
+    <h3>Pro Screenshot Maker</h3>
+    <div class="header-actions">
+      <button
+        id="btnHistory"
+        type="button"
+        class="btn-settings"
+        title="Open Capture History & Annotate Editor"
+      >History</button>
+      <button
+        id="btnSettings"
+        type="button"
+        class="btn-settings"
+        aria-label="Capture settings"
+        aria-expanded="false"
+        aria-controls="settingsPanel"
+        title="Capture quality & settings"
+      >
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+          <circle cx="12" cy="12" r="3"></circle>
+          <path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 1 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 1 1-4 0v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 1 1-2.83-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 1 1 0-4h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 1 1 2.83-2.83l.06.06a1.65 1.65 0 0 0 1.82.33H9a1.65 1.65 0 0 0 1-1.51V3a2 2 0 1 1 4 0v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 1 1 2.83 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82V9c.26.604.852.997 1.51 1H21a2 2 0 1 1 0 4h-.09a1.65 1.65 0 0 0-1.51 1z"></path>
+        </svg>
+        <span id="qualityBadge">1×</span>
+      </button>
+    </div>
+  </div>
+
+  <div id="settingsPanel" class="settings-box" hidden>
+    <div class="setting-row">
+      <label id="qualityLabel">Capture Quality:</label>
+      <div class="quality-group" role="radiogroup" aria-labelledby="qualityLabel">
+        <button type="button" class="quality-btn" role="radio" data-dpr="1" aria-checked="true">1×</button>
+        <button type="button" class="quality-btn" role="radio" data-dpr="2" aria-checked="false">2×</button>
+        <button type="button" class="quality-btn" role="radio" data-dpr="3" aria-checked="false">3×</button>
+      </div>
+    </div>
+    <div class="setting-row">
+      <label for="pageModeSelect">Page Layout:</label>
+      <select id="pageModeSelect">
+        <option value="single" selected>Single Page (Continuous)</option>
+        <option value="multi">Multi-Page (PDF / Image ZIP)</option>
+      </select>
+    </div>
+    <div class="setting-row">
+      <label for="stopBehaviorSelect">On Stop Button:</label>
+      <select id="stopBehaviorSelect">
+        <option value="save" selected>Save captured portion (Mid-Stop)</option>
+        <option value="cancel">Cancel &amp; discard capture</option>
+      </select>
+    </div>
+    <div class="setting-row">
+      <label for="delaySelect">Capture Delay:</label>
+      <select id="delaySelect">
+        <option value="0" selected>None (Instant)</option>
+        <option value="3">3 seconds</option>
+        <option value="5">5 seconds</option>
+      </select>
+    </div>
+  </div>
+
+  <div class="btn-group">
+    <button id="btnFull" class="btn-full">1. Entire Page</button>
+    <button id="btnFromHere" class="btn-middle">2. From Here</button>
+    <button id="btnVisible" class="btn-visible">3. Visible Area</button>
+    <button id="btnRegion" class="btn-region">4. Select Region</button>
+    <button id="btnStop" class="btn-stop">⏹ Stop & Save Now</button>
+  </div>
+
+  <div id="status">Starting...</div>
+
+  <div id="export-section">
+    <div id="preview-box" title="Click to open in Annotate & History Viewer">
+      <img id="preview-img" alt="Preview" />
+    </div>
+    <div class="export-grid">
+      <button id="btnOpenViewer" class="btn-viewer" type="button">✏️ Annotate / Crop / History</button>
+      <button id="btnCopy" class="btn-copy">📋 Copy to Clipboard</button>
+      <button id="btnPng" class="btn-png">🖼️ Save PNG</button>
+      <button id="btnPdf" class="btn-pdf">📄 Save PDF</button>
+    </div>
+  </div>
+
+  <script src="export.js"></script>
+  <script src="popup.js"></script>
+</body>
+</html>

@@ -1,0 +1,589 @@
+<!DOCTYPE html>
+<html>
+<head>
+  <meta charset="UTF-8">
+  <title>Screenshot Preview — Pro Screenshot Maker</title>
+  <style>
+    body {
+      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+      background: #11111b;
+      color: #fff;
+      margin: 0;
+      padding: 20px;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+    }
+    .toolbar {
+      position: sticky;
+      top: 12px;
+      background: rgba(30, 30, 46, 0.94);
+      backdrop-filter: blur(12px);
+      border: 1px solid #313244;
+      border-radius: 12px;
+      padding: 8px 12px;
+      display: flex;
+      flex-wrap: wrap;
+      gap: 8px;
+      align-items: center;
+      margin-bottom: 18px;
+      box-shadow: 0 8px 28px rgba(0, 0, 0, 0.45);
+      z-index: 10;
+    }
+    .status-pill {
+      display: inline-flex;
+      align-items: center;
+      gap: 7px;
+      padding: 5px 10px;
+      border-radius: 999px;
+      background: rgba(166, 227, 161, 0.08);
+      border: 1px solid rgba(166, 227, 161, 0.22);
+      font-size: 12px;
+      font-weight: 500;
+      color: #cdd6f4;
+      letter-spacing: 0.01em;
+      white-space: nowrap;
+      line-height: 1;
+      transition: background 0.15s ease, border-color 0.15s ease;
+    }
+    .status-pill .status-dot {
+      width: 7px;
+      height: 7px;
+      border-radius: 999px;
+      background: #a6e3a1;
+      box-shadow: 0 0 6px rgba(166, 227, 161, 0.65);
+      flex-shrink: 0;
+    }
+    .status-pill[data-state="loading"] {
+      background: rgba(249, 226, 175, 0.08);
+      border-color: rgba(249, 226, 175, 0.25);
+    }
+    .status-pill[data-state="loading"] .status-dot {
+      background: #f9e2af;
+      box-shadow: 0 0 6px rgba(249, 226, 175, 0.65);
+    }
+    .status-pill[data-state="error"] {
+      background: rgba(243, 139, 168, 0.1);
+      border-color: rgba(243, 139, 168, 0.3);
+      color: #f38ba8;
+    }
+    .status-pill[data-state="error"] .status-dot {
+      background: #f38ba8;
+      box-shadow: 0 0 6px rgba(243, 139, 168, 0.65);
+    }
+    .control-group {
+      display: inline-flex;
+      align-items: center;
+      background: #11111b;
+      border: 1px solid #313244;
+      border-radius: 8px;
+      padding: 2px;
+      gap: 2px;
+    }
+    .control-group select {
+      appearance: none;
+      -webkit-appearance: none;
+      background: transparent url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='12' height='12' viewBox='0 0 24 24' fill='none' stroke='%239399b2' stroke-width='2.2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='m6 9 6 6 6-6'/%3E%3C/svg%3E") no-repeat right 7px center;
+      color: #cdd6f4;
+      border: none;
+      border-radius: 6px;
+      padding: 6px 24px 6px 9px;
+      font-size: 12px;
+      font-weight: 500;
+      cursor: pointer;
+      transition: background 0.12s ease, color 0.12s ease;
+    }
+    .control-group select:hover {
+      background-color: #1e1e2e;
+      color: #ffffff;
+    }
+    .control-group select:focus-visible {
+      outline: 1.5px solid #6366f1;
+      outline-offset: -1px;
+    }
+    .control-group select option {
+      background: #1e1e2e;
+      color: #cdd6f4;
+    }
+    .group-sep {
+      width: 1px;
+      height: 16px;
+      background: #313244;
+      flex-shrink: 0;
+    }
+    .action-group {
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+    }
+    button {
+      padding: 7px 11px;
+      border-radius: 8px;
+      border: 1px solid transparent;
+      font-size: 12px;
+      font-weight: 600;
+      cursor: pointer;
+      color: #fff;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      gap: 6px;
+      line-height: 1;
+      transition: background 0.14s ease, border-color 0.14s ease, color 0.14s ease, transform 0.1s ease;
+    }
+    button:active:not(:disabled) {
+      transform: translateY(0.5px);
+    }
+    button:disabled {
+      opacity: 0.5;
+      cursor: not-allowed;
+    }
+    .btn-icon-slot {
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      flex-shrink: 0;
+    }
+    .btn-icon-slot svg {
+      width: 14px;
+      height: 14px;
+      display: block;
+    }
+    .btn-copy {
+      background: #262637;
+      border-color: #3b3d54;
+      color: #cdd6f4;
+    }
+    .btn-copy:hover:not(:disabled) {
+      background: #313244;
+      border-color: #585b70;
+      color: #ffffff;
+    }
+    .btn-png {
+      background: #6366f1;
+      border-color: #818cf8;
+      color: #ffffff;
+    }
+    .btn-png:hover:not(:disabled) {
+      background: #4f46e5;
+      border-color: #6366f1;
+    }
+    .btn-pdf {
+      background: rgba(243, 139, 168, 0.13);
+      border-color: rgba(243, 139, 168, 0.32);
+      color: #f38ba8;
+    }
+    .btn-pdf:hover:not(:disabled) {
+      background: rgba(243, 139, 168, 0.24);
+      border-color: rgba(243, 139, 168, 0.55);
+      color: #ffffff;
+    }
+    .quality-inline {
+      display: inline-flex;
+      align-items: center;
+      gap: 5px;
+      padding: 0 6px;
+      font-size: 11px;
+      color: #a6adc8;
+    }
+    .quality-inline input[type="range"] {
+      width: 58px;
+      accent-color: #6366f1;
+      cursor: pointer;
+    }
+    .toolbar-divider {
+      width: 1px;
+      height: 20px;
+      background: #313244;
+      margin: 0 2px;
+      flex-shrink: 0;
+    }
+    .btn-tool {
+      background: #262637;
+      color: #cdd6f4;
+      border: 1px solid #3b3d54;
+    }
+    .btn-icon {
+      width: 30px;
+      height: 30px;
+      padding: 0;
+      border-radius: 7px;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+    }
+    .btn-icon svg {
+      width: 15px;
+      height: 15px;
+      display: block;
+    }
+    .multi-dim-group {
+      display: none;
+      align-items: center;
+      gap: 2px;
+    }
+    .custom-dim-inline {
+      display: none;
+      align-items: center;
+      gap: 4px;
+      padding: 0 6px 0 2px;
+      font-size: 11px;
+      color: #a6adc8;
+    }
+    .custom-dim-inline input[type="number"] {
+      width: 58px;
+      padding: 4px 6px;
+      border-radius: 5px;
+      border: 1px solid #313244;
+      background: #181825;
+      color: #fff;
+      font-size: 11px;
+      font-weight: 600;
+    }
+    .btn-tool:hover:not(:disabled) {
+      background: #313244;
+      border-color: #585b70;
+      color: #fff;
+    }
+    .btn-tool.active {
+      background: #6366f1;
+      border-color: #818cf8;
+      color: #fff;
+    }
+    .btn-tool:disabled {
+      opacity: 0.4;
+      cursor: not-allowed;
+    }
+    .color-swatches {
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      margin: 0 2px;
+    }
+    .color-swatch {
+      width: 18px;
+      height: 18px;
+      padding: 0;
+      border-radius: 999px;
+      border: 2px solid transparent;
+      cursor: pointer;
+      transition: transform 0.12s ease, border-color 0.12s ease;
+    }
+    .color-swatch:hover { transform: scale(1.1); }
+    .color-swatch.active {
+      border-color: #ffffff;
+      transform: scale(1.15);
+    }
+    #annotate-hint {
+      font-size: 11px;
+      color: #9399b2;
+    }
+    #history-bar {
+      display: none;
+      width: 100%;
+      max-width: 960px;
+      margin-bottom: 14px;
+      background: #181825;
+      border: 1px solid #313244;
+      border-radius: 10px;
+      padding: 10px 12px;
+      box-sizing: border-box;
+    }
+    .history-header {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      margin-bottom: 8px;
+      font-size: 12px;
+      color: #a6adc8;
+    }
+    .history-header-actions {
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+    }
+    .history-latest {
+      display: none;
+      background: #10b981;
+      color: #ffffff;
+      padding: 4px 9px;
+      font-size: 11px;
+    }
+    .history-clear {
+      background: #313244;
+      color: #cdd6f4;
+      padding: 4px 8px;
+      font-size: 11px;
+    }
+    #history-list {
+      display: flex;
+      gap: 10px;
+      overflow-x: auto;
+      padding-bottom: 2px;
+    }
+    .history-item {
+      position: relative;
+      flex: 0 0 165px;
+      background: #1e1e2e;
+      border: 1px solid #313244;
+      border-radius: 8px;
+      padding: 6px;
+      cursor: pointer;
+      text-align: left;
+      color: #cdd6f4;
+      display: flex;
+      flex-direction: column;
+      gap: 4px;
+    }
+    .history-item.active {
+      border-color: #8b5cf6;
+      box-shadow: 0 0 0 1px #8b5cf6;
+    }
+    .history-thumb {
+      width: 100%;
+      height: 64px;
+      object-fit: cover;
+      object-position: top;
+      border-radius: 4px;
+      background: #11111b;
+    }
+    .history-title {
+      font-size: 11px;
+      font-weight: 600;
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
+    }
+    .history-meta {
+      font-size: 10px;
+      color: #9399b2;
+    }
+    .history-del {
+      position: absolute;
+      top: 4px;
+      right: 4px;
+      background: rgba(17, 17, 27, 0.85);
+      color: #f38ba8;
+      padding: 1px 5px;
+      font-size: 11px;
+      border-radius: 4px;
+      line-height: 1.2;
+    }
+    #export-section { display: none; width: 100%; max-width: 960px; }
+    #preview-stage {
+      position: relative;
+      width: 100%;
+      user-select: none;
+    }
+    #preview-tiles {
+      display: flex;
+      flex-direction: column;
+      width: 100%;
+      border: 1px solid #313244;
+      border-radius: 6px;
+      overflow: hidden;
+      background: #181825;
+    }
+    .preview-tile {
+      width: 100%;
+      height: auto;
+      display: block;
+    }
+    #page-markers {
+      position: absolute;
+      inset: 0;
+      pointer-events: none;
+      z-index: 3;
+    }
+    #page-markers.annotating .page-copy-btn {
+      pointer-events: none;
+      opacity: 0.35;
+    }
+    .page-marker-band {
+      position: absolute;
+      box-sizing: border-box;
+      pointer-events: none;
+    }
+    .page-marker-band + .page-marker-band {
+      border-top: 3px dashed rgba(139, 92, 246, 0.95);
+      box-shadow: inset 0 3px 10px rgba(139, 92, 246, 0.22);
+    }
+    .page-marker-bar {
+      position: sticky;
+      top: 76px;
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      padding: 8px 10px;
+      pointer-events: none;
+    }
+    .page-label-pill {
+      background: rgba(17, 17, 27, 0.88);
+      color: #cdd6f4;
+      border: 1px solid #45475a;
+      border-radius: 6px;
+      padding: 4px 9px;
+      font-size: 11px;
+      font-weight: 700;
+      box-shadow: 0 4px 12px rgba(0, 0, 0, 0.4);
+    }
+    .page-copy-btn {
+      pointer-events: auto;
+      background: rgba(30, 30, 46, 0.92);
+      color: #e2e8f0;
+      border: 1px solid #8b5cf6;
+      border-radius: 6px;
+      padding: 5px 10px;
+      font-size: 11px;
+      font-weight: 600;
+      box-shadow: 0 4px 12px rgba(0, 0, 0, 0.45);
+      cursor: pointer;
+    }
+    .page-copy-btn:hover {
+      background: #8b5cf6;
+      color: #ffffff;
+    }
+    .page-copy-btn:disabled {
+      opacity: 0.65;
+      cursor: wait;
+    }
+    #annotate-canvas {
+      position: absolute;
+      inset: 0;
+      width: 100%;
+      height: 100%;
+      border-radius: 6px;
+      pointer-events: none;
+      z-index: 2;
+    }
+    #annotate-canvas.drawing {
+      pointer-events: auto;
+      cursor: crosshair;
+      touch-action: none;
+    }
+    #annotate-canvas.text-mode {
+      cursor: text;
+    }
+    #text-input-overlay {
+      position: absolute;
+      display: none;
+      z-index: 5;
+      min-width: 150px;
+      max-width: 280px;
+      padding: 5px 8px;
+      border-radius: 6px;
+      border: 2px solid #ef4444;
+      background: #11111b;
+      color: #ffffff;
+      font-size: 13px;
+      font-weight: 600;
+      outline: none;
+      box-shadow: 0 6px 18px rgba(0, 0, 0, 0.45);
+    }
+  </style>
+</head>
+<body>
+  <div class="toolbar">
+    <div id="status-pill" class="status-pill" data-state="loading" role="status" aria-live="polite">
+      <span class="status-dot" aria-hidden="true"></span>
+      <span id="status">Loading...</span>
+    </div>
+    <span class="toolbar-divider" aria-hidden="true"></span>
+    <div class="control-group" role="group" aria-label="Export layout and format">
+      <select id="pageModeSelect" aria-label="Page layout mode" title="Single Page or Multi-Page export">
+        <option value="single">Single</option>
+        <option value="multi">Multi-Page</option>
+      </select>
+      <div id="multiPageDimGroup" class="multi-dim-group">
+        <span class="group-sep" aria-hidden="true"></span>
+        <select id="pageDimSelect" aria-label="Uniform page dimension" title="Uniform page dimension for all pages">
+          <option value="a4-portrait">A4 Portrait</option>
+          <option value="a4-landscape">A4 Landscape</option>
+          <option value="letter-portrait">US Letter</option>
+          <option value="letter-landscape">Letter Landscape</option>
+          <option value="slide-16-9">16:9 Slide</option>
+          <option value="square">Square 1:1</option>
+          <option value="custom">Custom</option>
+        </select>
+        <label id="customPageHeightRow" class="custom-dim-inline" title="Uniform page height in pixels">
+          <input id="customPageHeightInput" type="number" min="200" max="20000" step="50" value="1400" aria-label="Custom page height in pixels" />
+          <span>px</span>
+        </label>
+      </div>
+      <span class="group-sep" aria-hidden="true"></span>
+      <select id="imgFormatSelect" aria-label="Export image format" title="Export image format">
+        <option value="png">PNG</option>
+        <option value="jpeg">JPG</option>
+        <option value="webp">WebP</option>
+      </select>
+      <label id="imgQualityRow" class="quality-inline" style="display: none;" title="JPEG/WebP quality">
+        <input id="imgQualityRange" type="range" min="50" max="100" step="5" value="85" aria-label="Image quality" />
+        <span id="imgQualityVal">85%</span>
+      </label>
+    </div>
+    <div class="action-group" role="group" aria-label="Export actions">
+      <button id="btnCopy" class="btn-copy" type="button" title="Copy to Clipboard (C)">
+        <span class="btn-icon-slot" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect width="14" height="14" x="8" y="8" rx="2"/><path d="M4 16c-1.1 0-2-.9-2-2V4c0-1.1.9-2 2-2h10c1.1 0 2 .9 2 2"/></svg></span>
+        <span class="btn-label">Copy</span>
+      </button>
+      <button id="btnPng" class="btn-png" type="button" title="Download Image or ZIP (S)">
+        <span class="btn-icon-slot" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="7 10 12 15 17 10"/><line x1="12" x2="12" y1="15" y2="3"/></svg></span>
+        <span class="btn-label">PNG</span>
+      </button>
+      <button id="btnPdf" class="btn-pdf" type="button" title="Export PDF (P)">
+        <span class="btn-icon-slot" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M15 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V7Z"/><path d="M14 2v4a2 2 0 0 0 2 2h4"/><path d="M10 9H8"/><path d="M16 13H8"/><path d="M16 17H8"/></svg></span>
+        <span class="btn-label">PDF</span>
+      </button>
+    </div>
+    <span class="toolbar-divider" aria-hidden="true"></span>
+    <button id="toolCrop" class="btn-tool btn-icon" type="button" title="Crop capture" aria-label="Crop capture">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 2v14a2 2 0 0 0 2 2h14"/><path d="M18 22V8a2 2 0 0 0-2-2H2"/></svg>
+    </button>
+    <button id="toolHighlight" class="btn-tool btn-icon" type="button" title="Draw highlight box" aria-label="Draw highlight box">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="5" width="18" height="14" rx="2"/><path d="M7 9h10"/></svg>
+    </button>
+    <button id="toolArrow" class="btn-tool btn-icon" type="button" title="Draw arrow" aria-label="Draw arrow">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M7 17 17 7"/><path d="M7 7h10v10"/></svg>
+    </button>
+    <button id="toolBlur" class="btn-tool btn-icon" type="button" title="Blur / redact region" aria-label="Blur or redact region">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="3" width="18" height="18" rx="2"/><path d="M3 9h18M3 15h18M9 3v18M15 3v18"/></svg>
+    </button>
+    <button id="toolText" class="btn-tool btn-icon" type="button" title="Place text label" aria-label="Place text label">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 7V4h16v3"/><path d="M9 20h6"/><path d="M12 4v16"/></svg>
+    </button>
+    <div class="color-swatches" role="group" aria-label="Annotation color">
+      <button class="color-swatch active" type="button" data-color="#ef4444" style="background: #ef4444;" aria-label="Red" aria-pressed="true" title="Red"></button>
+      <button class="color-swatch" type="button" data-color="#f59e0b" style="background: #f59e0b;" aria-label="Amber" aria-pressed="false" title="Amber"></button>
+      <button class="color-swatch" type="button" data-color="#3b82f6" style="background: #3b82f6;" aria-label="Blue" aria-pressed="false" title="Blue"></button>
+      <button class="color-swatch" type="button" data-color="#22c55e" style="background: #22c55e;" aria-label="Green" aria-pressed="false" title="Green"></button>
+    </div>
+    <button id="btnUndo" class="btn-tool btn-icon" type="button" disabled title="Undo last edit (Ctrl+Z)" aria-label="Undo last edit">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M9 14 4 9l5-5"/><path d="M4 9h10.5a5.5 5.5 0 0 1 5.5 5.5a5.5 5.5 0 0 1-5.5 5.5H11"/></svg>
+    </button>
+    <button id="btnReset" class="btn-tool btn-icon" type="button" disabled title="Reset all annotations and crop" aria-label="Reset all annotations and crop">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 12a9 9 0 1 0 3-6.7L3 8"/><path d="M3 3v5h5"/></svg>
+    </button>
+    <span id="annotate-hint"></span>
+  </div>
+  <div id="history-bar">
+    <div class="history-header">
+      <span>Recent Captures (Last 5)</span>
+      <div class="history-header-actions">
+        <button id="btnLoadLatest" class="history-latest" type="button">New capture — Load latest</button>
+        <button id="btnClearHistory" class="history-clear">Clear History</button>
+      </div>
+    </div>
+    <div id="history-list"></div>
+  </div>
+  <div id="export-section">
+    <div id="preview-stage">
+      <div id="preview-tiles"></div>
+      <div id="page-markers"></div>
+      <canvas id="annotate-canvas"></canvas>
+      <input id="text-input-overlay" type="text" placeholder="Type label, Enter to place" aria-label="Annotation text label" />
+    </div>
+  </div>
+  <script src="export.js"></script>
+  <script src="viewer.js"></script>
+</body>
+</html>

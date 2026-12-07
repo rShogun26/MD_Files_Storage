@@ -1,0 +1,34 @@
+
+on:
+  push:
+    branches: [main]
+    paths: ["extensions/**"]
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  zip:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Zip every folder inside extensions/
+        run: |
+          mkdir -p dist
+          for dir in extensions/*/; do
+            [ -d "$dir" ] || continue
+            name=$(basename "$dir")
+            (cd extensions && zip -qr "../dist/${name}.zip" "$name")
+          done
+
+      - name: Upload ZIPs to extensions-latest release
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          if gh release view extensions-latest >/dev/null 2>&1; then
+            gh release upload extensions-latest dist/*.zip --clobber
+          else
+            gh release create extensions-latest dist/*.zip --title "Extensions (Latest)" --notes "Auto-built from extensions/"
+          fi

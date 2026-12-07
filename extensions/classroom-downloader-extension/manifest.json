@@ -1,0 +1,22 @@
+{
+  "manifest_version": 3,
+  "name": "Classroom Downloader (ZIP)",
+  "version": "1.0.0",
+  "description": "Scan Google Classroom courses and download selected files as a folder-grouped ZIP with zero CORS errors.",
+  "permissions": [
+    "activeTab",
+    "scripting"
+  ],
+  "host_permissions": [
+    "https://classroom.google.com/*",
+    "https://drive.google.com/*",
+    "https://drive.usercontent.google.com/*",
+    "https://docs.google.com/*"
+  ],
+  "action": {
+    "default_title": "Open Classroom Downloader"
+  },
+  "background": {
+    "service_worker": "background.js"
+  }
+}
