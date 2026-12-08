@@ -1,0 +1,1089 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no" />
+  <link rel="preconnect" href="https://wsrv.nl" crossorigin />
+  <link rel="preconnect" href="https://media.discordapp.net" crossorigin />
+  <link rel="preconnect" href="https://media.giphy.com" crossorigin />
+  <link rel="preconnect" href="https://media.tenor.com" crossorigin />
+  <link rel="preconnect" href="https://i.imgur.com" crossorigin />
+  <title>GIF Bubble</title>
+  <style>
+    :root {
+      --bg: #1e1f22;
+      --surface: #2b2d31;
+      --surface-2: #313338;
+      --border: #3f4147;
+      --text: #f2f3f5;
+      --muted: #949ba4;
+      --accent: #5865f2;
+      --success: #23a55a;
+      --cols: 5;
+    }
+    * { box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
+    html, body {
+      margin: 0; padding: 0; height: 100%; overflow: hidden;
+      background: var(--bg); color: var(--text);
+      font-family: -apple-system, Roboto, sans-serif; font-size: 13px;
+    }
+    .shell { display: flex; flex-direction: column; height: 100%; }
+    .hdr {
+      background: var(--surface-2); border-bottom: 1px solid var(--border);
+      padding: 6px 8px 0; display: flex; flex-direction: column; gap: 6px; flex-shrink: 0;
+    }
+    .hdr-top { display: flex; align-items: center; justify-content: space-between; gap: 6px; }
+    .title { font-weight: 700; font-size: 13px; display: flex; align-items: center; gap: 6px; }
+    .badge {
+      background: var(--accent); color: #fff; font-size: 10px; font-weight: 800;
+      padding: 2px 5px; border-radius: 5px;
+    }
+    .btns { display: flex; align-items: center; gap: 4px; }
+    .btn {
+      height: 26px; padding: 0 8px; border: 1px solid var(--border); border-radius: 6px;
+      background: var(--surface); color: var(--text); font-size: 11px; font-weight: 600;
+      display: inline-flex; align-items: center; justify-content: center;
+      touch-action: manipulation;
+    }
+    .btn.active { background: var(--accent); border-color: var(--accent); color: #fff; }
+    .btn.danger { color: #ff8e92; }
+    .search-wrap { display: none; padding-bottom: 2px; }
+    .search-wrap.open { display: flex; gap: 6px; }
+    .search {
+      flex: 1; height: 30px; padding: 0 8px; border: 1px solid var(--border); border-radius: 6px;
+      background: var(--bg); color: var(--text); font-size: 12px; outline: none;
+    }
+    .tabs {
+      display: flex; gap: 5px; overflow-x: auto; padding-bottom: 6px; scrollbar-width: none;
+    }
+    .tabs::-webkit-scrollbar { display: none; }
+    .tab {
+      flex-shrink: 0; height: 26px; padding: 0 10px; border: none; border-radius: 999px;
+      background: var(--surface); color: var(--muted); font-size: 11px; font-weight: 600;
+      display: inline-flex; align-items: center; gap: 4px; touch-action: manipulation;
+    }
+    .tab.active { background: var(--accent); color: #fff; }
+    .tab span.cnt { opacity: 0.78; font-size: 10px; }
+    .body {
+      flex: 1; min-height: 0; overflow-y: auto; padding: 8px;
+      -webkit-overflow-scrolling: touch; overscroll-behavior: contain; overflow-anchor: none;
+    }
+    .grid {
+      display: grid; grid-template-columns: repeat(var(--cols), minmax(0, 1fr)); gap: 6px;
+    }
+      .tile {
+        position: relative;
+        aspect-ratio: 1;
+        padding: 0;
+        color: var(--text);
+        border-radius: 6px;
+        overflow: hidden;
+        background: var(--surface);
+        cursor: pointer;
+        border: 1px solid var(--border);
+        contain: layout style paint;
+        touch-action: manipulation;
+      }
+    @supports not (aspect-ratio: 1) {
+      .tile::before { content: ""; display: block; padding-top: 100%; }
+    }
+      .tile.copied { border-color: var(--success); }
+      .tile canvas {
+        position: absolute;
+        inset: 0;
+        width: 100%;
+        height: 100%;
+        display: block;
+        z-index: 1;
+        pointer-events: none;
+      }
+      .tile img {
+        position: absolute;
+        inset: 0;
+        width: 100%;
+        height: 100%;
+        object-fit: cover;
+        display: block;
+        opacity: 0;
+        z-index: 2;
+        image-rendering: auto;
+        transition: opacity 90ms ease-out;
+      }
+      .tile img.ready { opacity: 1; }
+    .lbl {
+      position: absolute; left: 0; right: 0; bottom: 0; z-index: 3; font-size: 9px; color: #fff;
+      background: linear-gradient(transparent, rgba(0, 0, 0, 0.8));
+      padding: 10px 4px 3px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
+    }
+    .empty {
+      text-align: center; padding: 28px 14px; color: var(--muted);
+      display: flex; flex-direction: column; align-items: center; gap: 10px;
+    }
+    .empty[hidden] { display: none; }
+    .empty strong { color: var(--text); font-size: 14px; }
+  </style>
+</head>
+<body>
+  <div class="shell">
+    <div class="hdr">
+      <div class="hdr-top">
+        <div class="title"><span class="badge">GIF</span><span id="hdrTitle">Packs</span></div>
+        <div class="btns">
+          <button id="searchBtn" class="btn" type="button">Search</button>
+          <button id="colsBtn" class="btn" type="button">5x</button>
+          <button id="minBtn" class="btn" type="button" aria-label="Minimize picker">—</button>
+          <button id="closeBtn" class="btn danger" type="button" aria-label="Stop GIF Bubble">×</button>
+        </div>
+      </div>
+      <div id="searchWrap" class="search-wrap">
+        <input id="searchInput" class="search" type="search" placeholder="Filter GIFs..." />
+        <button id="searchDoneBtn" class="btn" type="button">Done</button>
+      </div>
+      <div id="tabs" class="tabs"></div>
+    </div>
+    <div class="body">
+      <div id="grid" class="grid"></div>
+      <div id="empty" class="empty" hidden>
+        <strong id="emptyTitle">No GIF packs loaded</strong>
+        <div id="emptyDesc">Tap Import to pick your imageclipboard-vault JSON file or paste a Synced JSON URL.</div>
+        <button id="emptySetupBtn" class="btn active" type="button">Open Setup / Import</button>
+      </div>
+    </div>
+  </div>
+
+  <script>
+    (function () {
+      const bridge = window.AndroidBridge || null;
+      let packs = [];
+      let activePackId = null;
+      let query = "";
+      let cols = 5;
+      let mobileDataMode = false;
+      function readMobileDataFlag() {
+        try {
+          if (bridge && typeof bridge.isMobileData === "function") return !!bridge.isMobileData();
+        } catch (e) {}
+        return false;
+      }
+      let sortOrder = "newest";
+      let packSortOrder = "newest";
+      const tileCache = new Map();
+      try {
+        const saved = JSON.parse(bridge.getPickerPreferences());
+        if ([3, 4, 5].includes(saved.cols)) cols = saved.cols;
+        if (typeof saved.activePackId === "string") activePackId = saved.activePackId;
+      } catch (e) {}
+
+      function savePickerPreferences() {
+        if (bridge) bridge.setPickerPreferences(JSON.stringify({ cols, activePackId }));
+      }
+
+      const $tabs = document.getElementById("tabs");
+      const $body = document.querySelector(".body");
+      const $grid = document.getElementById("grid");
+      const $empty = document.getElementById("empty");
+      const $emptyTitle = document.getElementById("emptyTitle");
+      const $emptyDesc = document.getElementById("emptyDesc");
+      const $searchWrap = document.getElementById("searchWrap");
+      const $searchInput = document.getElementById("searchInput");
+      const $searchBtn = document.getElementById("searchBtn");
+      const $colsBtn = document.getElementById("colsBtn");
+
+      function sanitizeUrl(raw) {
+        if (typeof raw !== "string") return null;
+        const s = raw.trim();
+        if (!s) return null;
+        try {
+          const u = new URL(s);
+          return (u.protocol === "https:" || u.protocol === "http:") && !u.username && !u.password ? u.href : null;
+        } catch (e) { return null; }
+      }
+
+      function deriveTitle(url, i) {
+        try {
+          const seg = new URL(url).pathname.split("/").filter(Boolean).pop() || "";
+          const clean = decodeURIComponent(seg).replace(/\.[a-z0-9]{2,5}$/i, "").replace(/[-_]+/g, " ").trim();
+          if (clean && clean.length <= 48) return clean;
+        } catch (e) {}
+        return "GIF " + (i + 1);
+      }
+
+      function parseTs(item) {
+        const raw = [item.createdAt, item.addedAt, item.updatedAt, item.timestamp, item.date, item.created_at, item.added_at].find((v) => v != null);
+        if (typeof raw === "number" && Number.isFinite(raw)) return raw < 1e11 ? raw * 1000 : raw;
+        if (typeof raw === "string" && raw.trim()) {
+          const n = Number(raw);
+          if (Number.isFinite(n)) return n < 1e11 ? n * 1000 : n;
+          const p = Date.parse(raw);
+          return Number.isFinite(p) ? p : 0;
+        }
+        return 0;
+      }
+
+      function firstUrl(item, keys) {
+        for (const key of keys) {
+          const url = sanitizeUrl(item[key]);
+          if (url) return url;
+        }
+        return null;
+      }
+
+      function normalizeItem(item, i) {
+        if (typeof item === "string") {
+          const url = sanitizeUrl(item);
+          return url ? { url, preview: url, title: deriveTitle(url, i), ts: 0, idx: i } : null;
+        }
+        if (!item || typeof item !== "object") return null;
+        const url = firstUrl(item, ["url", "src", "gif", "gifUrl", "imageUrl", "image", "media_url", "media", "link", "href", "original", "file", "source"]);
+        if (!url) return null;
+        const preview = firstUrl(item, ["preview", "thumb", "thumbnail", "preview_url", "previewUrl", "tinygif"]) || url;
+        const rawTitle = item.title || item.note || item.name || item.label || item.alt || item.tag || "";
+        const title = String(rawTitle).trim().slice(0, 60) || deriveTitle(url, i);
+        return { url, preview, title, ts: parseTs(item), idx: i };
+      }
+
+      function toItemArray(list) {
+        if (Array.isArray(list)) return list;
+        if (list && typeof list === "object") return Object.values(list);
+        return [];
+      }
+
+      function normalizeList(list) {
+        const arr = toItemArray(list);
+        if (!arr.length) return [];
+        const seen = new Set();
+        const out = [];
+        for (let i = 0; i < arr.length; i++) {
+          const g = normalizeItem(arr[i], i);
+          if (!g || seen.has(g.url)) continue;
+          seen.add(g.url);
+          out.push(g);
+        }
+        return out;
+      }
+
+      function extractPackList(o) {
+        if (!o || typeof o !== "object" || Array.isArray(o)) return null;
+        for (const k of ["gifs", "items", "urls", "entries", "media", "images", "list", "links"]) {
+          const v = o[k];
+          if (Array.isArray(v) || (v && typeof v === "object" && Object.keys(v).length > 0)) return v;
+        }
+        return null;
+      }
+
+      function looksLikePack(o) {
+        return extractPackList(o) !== null;
+      }
+
+      function itemPackName(it) {
+        if (!it || typeof it !== "object") return "";
+        const raw = [it.pack, it.category, it.folder, it.group].find((v) => v != null);
+        return typeof raw === "string" ? raw.trim() : "";
+      }
+
+      function groupByPack(list) {
+        const map = new Map();
+        for (const it of toItemArray(list)) {
+          if (!it || typeof it !== "object") continue;
+          const name = itemPackName(it) || "Uncategorized";
+          if (!map.has(name)) map.set(name, []);
+          map.get(name).push(it);
+        }
+        const res = [];
+        let idx = 0;
+        map.forEach((items, name) => {
+          const gifs = normalizeList(items);
+          if (gifs.length) res.push({ id: "p_" + (idx++), name, gifs });
+        });
+        return res;
+      }
+
+      function parsePackCollection(src, out) {
+        if (Array.isArray(src)) {
+          src.forEach((p, idx) => {
+            if (!looksLikePack(p)) return;
+            const gifs = normalizeList(extractPackList(p));
+            if (gifs.length) out.push({ id: p.id || ("p_" + idx), name: p.name || p.title || ("Pack " + (idx + 1)), gifs });
+          });
+        } else if (src && typeof src === "object") {
+          Object.entries(src).forEach(([k, v], idx) => {
+            const list = Array.isArray(v) ? v : extractPackList(v);
+            if (!list) return;
+            const gifs = normalizeList(list);
+            if (gifs.length) out.push({ id: (v && typeof v === "object" && v.id) || ("p_" + idx), name: (v && typeof v === "object" && (v.name || v.title)) || k, gifs });
+          });
+        }
+      }
+
+      function parsePacks(rawText) {
+        if (!rawText) return [];
+        const cleaned = String(rawText).replace(/^\uFEFF/, "").trim();
+        if (!cleaned) return [];
+        let data;
+        try { data = JSON.parse(cleaned); } catch (e) { return []; }
+        if (typeof data === "string") {
+          try { data = JSON.parse(data); } catch (e) { return []; }
+        }
+        if (!data || typeof data !== "object") return [];
+        if (!Array.isArray(data)) {
+          for (const wrap of ["data", "vault", "payload"]) {
+            if (data[wrap] && typeof data[wrap] === "object" && !looksLikePack(data) && !data.packs) {
+              data = data[wrap];
+              break;
+            }
+          }
+        }
+
+        const out = [];
+        const containerKey = !Array.isArray(data)
+          ? ["packs", "categories", "folders", "collections", "groups"].find((k) => data[k] && typeof data[k] === "object")
+          : null;
+        if (containerKey) {
+          parsePackCollection(data[containerKey], out);
+        } else if (looksLikePack(data)) {
+          const list = toItemArray(extractPackList(data));
+          if (list.some((x) => itemPackName(x).length > 0)) {
+            out.push(...groupByPack(list));
+          } else {
+            const gifs = normalizeList(list);
+            if (gifs.length) out.push({ id: "p_0", name: data.name || data.title || "GIFs", gifs });
+          }
+        } else if (Array.isArray(data)) {
+          if (data.some(looksLikePack)) {
+            parsePackCollection(data, out);
+          } else if (data.some((x) => itemPackName(x).length > 0)) {
+            out.push(...groupByPack(data));
+          } else {
+            const gifs = normalizeList(data);
+            if (gifs.length) out.push({ id: "p_0", name: "GIFs", gifs });
+          }
+        } else {
+          parsePackCollection(data, out);
+          if (!out.length) {
+            const vals = Object.values(data);
+            if (vals.some((x) => itemPackName(x).length > 0)) {
+              out.push(...groupByPack(vals));
+            } else {
+              const gifs = normalizeList(vals);
+              if (gifs.length) out.push({ id: "p_0", name: "GIFs", gifs });
+            }
+          }
+        }
+        return out.map((p, i) => Object.assign(p, { id: String(p.id), idx: i, ts: packTs(p, p.gifs) }));
+      }
+
+      function packTs(p, gifs) {
+        const direct = p && typeof p === "object" ? parseTs(p) : 0;
+        if (direct > 0) return direct;
+        let maxTs = 0;
+        for (const g of gifs) if (g.ts > maxTs) maxTs = g.ts;
+        return maxTs;
+      }
+
+      function sortPacks(list, mode) {
+        const copy = list.slice();
+        const hasTs = copy.some((p) => p.ts > 0);
+        copy.sort((a, b) => {
+          if (mode === "oldest") return hasTs ? (a.ts - b.ts || a.idx - b.idx) : (a.idx - b.idx);
+          if (mode === "az") return a.name.localeCompare(b.name, undefined, { numeric: true, sensitivity: "base" });
+          if (mode === "za") return b.name.localeCompare(a.name, undefined, { numeric: true, sensitivity: "base" });
+          return hasTs ? (b.ts - a.ts || b.idx - a.idx) : (b.idx - a.idx);
+        });
+        return copy;
+      }
+
+      function syncActiveTabClass() {
+        const btns = $tabs.children;
+        for (let i = 0; i < btns.length; i++) {
+          btns[i].classList.toggle("active", btns[i].dataset.id === activePackId);
+        }
+      }
+
+      function renderTabs() {
+        $tabs.innerHTML = "";
+        if (!packs.length) return;
+        const ordered = sortPacks(packs, packSortOrder);
+        const total = ordered.reduce((s, p) => s + p.gifs.length, 0);
+        const list = [{ id: "all", name: "All", count: total }, ...ordered.map((p) => ({ id: p.id, name: p.name, count: p.gifs.length }))];
+        if (!list.some((t) => t.id === activePackId)) activePackId = ordered[0].id;
+
+        const frag = document.createDocumentFragment();
+        list.forEach((t) => {
+          const b = document.createElement("button");
+          b.type = "button";
+          b.dataset.id = t.id;
+          b.className = "tab" + (t.id === activePackId ? " active" : "");
+          b.innerHTML = "<span></span><span class='cnt'></span>";
+          b.children[0].textContent = t.name;
+          b.children[1].textContent = String(t.count);
+          b.onclick = () => {
+            if (activePackId === t.id) return;
+            activePackId = t.id;
+            savePickerPreferences();
+            syncActiveTabClass();
+            renderGrid();
+          };
+          frag.appendChild(b);
+        });
+        $tabs.appendChild(frag);
+      }
+
+      function mediaUrl(url) {
+        const u = new URL(url);
+        const host = u.hostname;
+        if (host === "github.com") {
+          const file = u.pathname.match(/^\/([^/]+\/[^/]+)\/(?:blob|raw)\/(.+)$/);
+          if (file) return `https://raw.githubusercontent.com/${file[1]}/${file[2]}${u.search}`;
+        }
+        if (/^(?:www\.|i\.)?imgur\.com$/.test(host) && /^\/[\da-z]+\.gifv?$/i.test(u.pathname)) {
+          return `https://i.imgur.com${u.pathname.replace(/v$/i, "")}${u.search}`;
+        }
+        if (/^(?:www\.)?giphy\.com$/.test(host)) {
+          const id = u.pathname.match(/^\/gifs\/(?:[^/]*-)?([a-z0-9]+)\/?$/i);
+          if (id) return `https://media.giphy.com/media/${id[1]}/giphy.gif`;
+        }
+        return u.href;
+      }
+
+      function previewSource(url) {
+        const u = new URL(mediaUrl(url));
+        const host = u.hostname;
+        if (u.protocol === "http:") u.protocol = "https:";
+        if (/^(?:www\.)?tenor\.com$/.test(host) && /^\/(?:[a-z]{2}(?:-[a-z]{2})?\/)?view\/[^/]+-\d+\/?$/i.test(u.pathname)) {
+          u.pathname = u.pathname.replace(/\/$/, "") + ".gif";
+          return u.href;
+        }
+        if (/^(?:www\.|m\.)?imgur\.com$/.test(host)) {
+          const m = u.pathname.match(/^\/([\da-z]{5,8})\/?$/i);
+          if (m) return `https://i.imgur.com/${m[1]}.gif`;
+        }
+        if (host === "i.imgur.com") u.pathname = u.pathname.replace(/\.(?:gifv|mp4|webm)$/i, ".gif");
+        if (/^(?:www\.)?giphy\.com$/.test(host)) {
+          const e = u.pathname.match(/^\/embed\/([a-z0-9]+)/i);
+          if (e) return `https://media.giphy.com/media/${e[1]}/giphy.gif`;
+        }
+        if (host === "i.giphy.com") {
+          const m = u.pathname.match(/^\/([a-z0-9]+)\.(?:gif|webp|mp4)$/i);
+          if (m) return `https://media.giphy.com/media/${m[1]}/giphy.gif`;
+        }
+        if (/\.giphy\.com$/.test(host)) u.pathname = u.pathname.replace(/\.mp4$/i, ".gif");
+        return u.href;
+      }
+
+      function thumbProfile() {
+        if (mobileDataMode) {
+          return cols === 5 ? { s: 50, q: 42 } : (cols === 4 ? { s: 60, q: 46 } : { s: 76, q: 50 });
+        }
+        return cols === 5 ? { s: 60, q: 48 } : (cols === 4 ? { s: 72, q: 52 } : { s: 88, q: 56 });
+      }
+
+      function proxyThumb(src, fmt, p) {
+        const prof = p || thumbProfile();
+        return `https://wsrv.nl/?url=${encodeURIComponent(src)}&w=${prof.s}&h=${prof.s}&fit=cover&output=${fmt || "webp"}&q=${prof.q}`;
+      }
+
+      function tenorStaticThumb(u) {
+        const m = u.pathname.match(/^(?:\/m)?\/([^/]+?)AAAA[a-zA-Z0-9]\/([^/]+?)\.[a-z0-9]+$/i);
+        return m ? `https://media.tenor.com/${m[1]}AAAAe/${m[2]}.png` : null;
+      }
+
+      function tenorTinyGif(u) {
+        const m = u.pathname.match(/^(?:\/m)?\/([^/]+?)AAAA[a-zA-Z0-9]\/([^/]+?)\.[a-z0-9]+$/i);
+        return m ? `https://media.tenor.com/${m[1]}AAAAM/${m[2]}.gif` : null;
+      }
+
+      function animProfile() {
+        if (mobileDataMode) {
+          return cols === 5 ? { s: 44, q: 34 } : (cols === 4 ? { s: 52, q: 36 } : { s: 64, q: 40 });
+        }
+        return cols === 5 ? { s: 52, q: 40 } : (cols === 4 ? { s: 62, q: 42 } : { s: 76, q: 44 });
+      }
+
+      function proxyAnim(src, s, q) {
+        return `https://wsrv.nl/?url=${encodeURIComponent(src)}&n=-1&w=${s}&h=${s}&fit=cover&output=webp&q=${q}`;
+      }
+
+      function isLikelyAnimatable(src) {
+        return !/\.(?:jpe?g|png|bmp|svg)(?:$|\?)/i.test(src);
+      }
+
+      function compactAnimSource(src) {
+        try {
+          const u = new URL(src);
+          const p = animProfile();
+          if ((u.hostname === "cdn.discordapp.com" || u.hostname === "media.discordapp.net")
+              && u.pathname.startsWith("/attachments/")) {
+            u.hostname = "media.discordapp.net";
+            const sz = String(p.s);
+            u.searchParams.set("width", sz);
+            u.searchParams.set("height", sz);
+            u.searchParams.set("format", "webp");
+            u.searchParams.set("animated", "true");
+            u.searchParams.set("quality", "lossy");
+            return { url: u.href, direct: true };
+          }
+          if (/^(?:c|media\d*)\.tenor\.com$/.test(u.hostname)) {
+            const tiny = tenorTinyGif(u);
+            if (tiny) return { url: tiny, direct: false };
+          }
+          if (/^(?:media\d*|i)\.giphy\.com$/.test(u.hostname)
+              && /^\/media\/[\w./-]+\/[^/]+\.(?:gif|webp|mp4)$/i.test(u.pathname)) {
+            u.pathname = u.pathname.replace(/\/[^/]+$/, "/100w.gif");
+            return { url: u.href, direct: false };
+          }
+        } catch (e) {}
+        return { url: src, direct: false };
+      }
+
+      // Single-pass immediate viewport URL chain (~0.4-1.2 MB max across active viewport, never raw >1 MB GIFs):
+      // 1) Compact animated WebP first for immediate loop playback
+      // 2) Lightweight static fallback if animated fails/stalls
+      function buildTileUrls(preview) {
+        const list = new Set();
+        const url = previewSource(preview);
+        const u = new URL(url);
+        const tp = thumbProfile();
+
+        if (isLikelyAnimatable(url)) {
+          const ap = animProfile();
+          const compact = compactAnimSource(url);
+          if (compact.direct) {
+            list.add(compact.url);
+            list.add(proxyAnim(url, ap.s, ap.q));
+          } else {
+            list.add(proxyAnim(compact.url, ap.s, ap.q));
+          }
+        }
+
+        if (/^(?:media\d*|i)\.giphy\.com$/.test(u.hostname)
+            && /^\/media\/[\w./-]+\/[^/]+\.(?:gif|webp|mp4)$/i.test(u.pathname)) {
+          const g = new URL(url);
+          g.pathname = g.pathname.replace(/\/[^/]+$/, "/100w_s.gif");
+          list.add(g.href);
+        } else if ((u.hostname === "cdn.discordapp.com" || u.hostname === "media.discordapp.net")
+            && u.pathname.startsWith("/attachments/")) {
+          const d = new URL(url);
+          d.hostname = "media.discordapp.net";
+          const sz = String(tp.s);
+          d.searchParams.set("width", sz);
+          d.searchParams.set("height", sz);
+          d.searchParams.set("format", "webp");
+          d.searchParams.set("quality", "lossy");
+          d.searchParams.delete("animated");
+          list.add(d.href);
+        } else if (u.hostname === "i.imgur.com" && /^\/([\da-z]{5,8})\.gif$/i.test(u.pathname)) {
+          const id = u.pathname.match(/^\/([\da-z]{5,8})\.gif$/i)[1];
+          list.add(`https://i.imgur.com/${id}s.jpg`);
+        } else if (/^(?:c|media\d*)\.tenor\.com$/.test(u.hostname)) {
+          const tStatic = tenorStaticThumb(u);
+          if (tStatic) list.add(proxyThumb(tStatic, "webp", tp));
+        }
+        list.add(proxyThumb(url, "webp", tp));
+        list.add(proxyThumb(url, "jpg", tp));
+        return [...list];
+      }
+
+      const EAGER_TILE_COUNT = 12;
+      let inFlightCount = 0;
+      const eagerQueue = new Set();
+      const visQueue = new Set();
+
+      function revokeIfBlob(src) {
+        if (src && src.startsWith("blob:")) {
+          try { URL.revokeObjectURL(src); } catch (e) {}
+        }
+      }
+
+      function releaseTileSlot(tile) {
+        clearTimeout(tile._stallTimer);
+        tile._stallTimer = 0;
+        if (tile._hasSlot) {
+          tile._hasSlot = false;
+          inFlightCount = Math.max(0, inFlightCount - 1);
+        }
+      }
+
+      function freezeTileToCanvas(tile) {
+        const img = tile._img;
+        if (!img || !tile._loaded || !img.naturalWidth || !img.naturalHeight) return;
+        let c = tile._canvas;
+        if (!c) {
+          c = document.createElement("canvas");
+          c.width = 64;
+          c.height = 64;
+          tile._canvas = c;
+          tile.insertBefore(c, tile.firstChild);
+        }
+        try {
+          const ctx = c.getContext("2d");
+          if (!ctx) return;
+          const iw = img.naturalWidth;
+          const ih = img.naturalHeight;
+          const s = Math.min(iw, ih);
+          ctx.clearRect(0, 0, 64, 64);
+          ctx.drawImage(img, (iw - s) * 0.5, (ih - s) * 0.5, s, s, 0, 0, 64, 64);
+        } catch (e) {}
+      }
+
+      function discardCanvas(tile) {
+        const c = tile._canvas;
+        if (!c) return;
+        tile._canvas = null;
+        c.width = 0;
+        c.height = 0;
+        c.remove();
+      }
+
+      function discardImage(tile) {
+        const img = tile._img;
+        if (!img) return;
+        tile._img = null;
+        tile._loaded = false;
+        img.onload = img.onerror = null;
+        const oldSrc = img.currentSrc || img.getAttribute("src") || "";
+        img.removeAttribute("src");
+        img.src = "";
+        revokeIfBlob(oldSrc);
+        img.remove();
+      }
+
+      function pauseTileGif(tile) {
+        tile._inViewport = false;
+        eagerQueue.delete(tile);
+        visQueue.delete(tile);
+        freezeTileToCanvas(tile);
+        discardImage(tile);
+        releaseTileSlot(tile);
+        tile._urlIdx = 0;
+        tile._urls = null;
+      }
+
+      function playTileGif(tile) {
+        if (!tile._active) return false;
+        tile._inViewport = true;
+        if (tile._loaded || tile._hasSlot) return false;
+        if (tile._urls && tile._urlIdx >= tile._urls.length) return false;
+        (tile._eager ? eagerQueue : visQueue).add(tile);
+        return true;
+      }
+
+      const tileObserver = typeof IntersectionObserver === "function"
+        ? new IntersectionObserver((entries) => {
+            if (document.hidden) return;
+            let changed = false;
+            for (const entry of entries) {
+              const tile = entry.target;
+              if (!tile._active) continue;
+              if (entry.isIntersecting) {
+                if (!tile._inViewport && tile.play()) changed = true;
+              } else {
+                tile.pause();
+              }
+            }
+            if (changed) pumpLoadQueue();
+          }, { root: $body, rootMargin: "0px", threshold: 0.01 })
+        : null;
+
+      function dehydrateTile(tile) {
+        if (tileObserver) tileObserver.unobserve(tile);
+        tile._eager = false;
+        pauseTileGif(tile);
+        tile._active = false;
+        clearTimeout(tile._copiedTimer);
+        tile.classList.remove("copied");
+      }
+
+      function releaseAllViewportResources() {
+        if (settleTimer) { clearTimeout(settleTimer); settleTimer = 0; }
+        if (sendHoldTimer) { clearTimeout(sendHoldTimer); sendHoldTimer = 0; }
+        if (searchTimer) { clearTimeout(searchTimer); searchTimer = 0; }
+        if (layoutRetryRaf) { cancelAnimationFrame(layoutRetryRaf); layoutRetryRaf = 0; }
+        if (scrollRaf) { cancelAnimationFrame(scrollRaf); scrollRaf = 0; }
+        if (tileObserver) tileObserver.disconnect();
+        eagerQueue.clear();
+        visQueue.clear();
+        for (const t of activeTiles) { dehydrateTile(t); discardCanvas(t); }
+        for (const t of tileCache.values()) { dehydrateTile(t); discardCanvas(t); }
+        activeTiles.clear();
+        tileCache.clear();
+        $grid.textContent = "";
+        $grid.style.paddingTop = "0px";
+        $grid.style.paddingBottom = "0px";
+        renderedStart = -1;
+        renderedEnd = -1;
+        inFlightCount = 0;
+      }
+
+      let sendHoldTimer = 0;
+      function holdLoadsForSend() {
+        clearTimeout(sendHoldTimer);
+        // Keep tile loads paused while the accessibility service fills and taps Discord's composer.
+        sendHoldTimer = setTimeout(() => { sendHoldTimer = 0; pumpLoadQueue(); }, 1500);
+      }
+
+      function dequeueNextTile() {
+        for (const t of eagerQueue) {
+          eagerQueue.delete(t);
+          return t;
+        }
+        for (const t of visQueue) {
+          visQueue.delete(t);
+          return t;
+        }
+        return null;
+      }
+
+      function pumpLoadQueue() {
+        if (sendHoldTimer || document.hidden) return;
+        const limit = mobileDataMode ? 18 : 25;
+        while (inFlightCount < limit) {
+          const tile = dequeueNextTile();
+          if (!tile) break;
+          if (!tile._urls) {
+            tile._urls = buildTileUrls(tile._gif.preview);
+            tile._urlIdx = 0;
+          }
+          const src = tile._urls[tile._urlIdx];
+          if (!tile._active || !tile._inViewport || !src) continue;
+          tile._hasSlot = true;
+          inFlightCount++;
+          const img = document.createElement("img");
+          tile._img = img;
+          img.alt = "";
+          img.decoding = "async";
+          img.fetchPriority = tile._eager ? "high" : "auto";
+          img.referrerPolicy = "no-referrer";
+          const fail = () => {
+            if (tile._img !== img) return;
+            discardImage(tile);
+            releaseTileSlot(tile);
+            if (tile._active && tile._inViewport && ++tile._urlIdx < tile._urls.length) {
+              (tile._eager ? eagerQueue : visQueue).add(tile);
+            }
+            pumpLoadQueue();
+          };
+          const done = () => {
+            if (tile._img !== img || tile._loaded) return;
+            if (!img.naturalWidth) { fail(); return; }
+            tile._loaded = true;
+            img.classList.add("ready");
+            releaseTileSlot(tile);
+            pumpLoadQueue();
+          };
+          img.onload = done;
+          img.onerror = fail;
+          const isAnimProxy = src.includes("&n=-1");
+          const isLast = tile._urlIdx + 1 >= tile._urls.length;
+          tile._stallTimer = setTimeout(fail, isLast ? 2200 : (isAnimProxy ? 2600 : 1200));
+          tile.insertBefore(img, tile.firstChild);
+          img.src = src;
+          if (img.complete && img.naturalWidth > 0) done();
+        }
+      }
+
+      function activateTile(tile, idx) {
+        tile._eager = idx < EAGER_TILE_COUNT;
+        if (tile._active) {
+          if (tile._inViewport && !tile._loaded && !tile._hasSlot) {
+            (tile._eager ? eagerQueue : visQueue).add(tile);
+          }
+          return;
+        }
+        tile._active = true;
+        tile.play();
+        if (tileObserver) tileObserver.observe(tile);
+      }
+
+      let currentItems = [];
+      let renderedStart = -1;
+      let renderedEnd = -1;
+      let scrollRaf = 0;
+      let prevScrollTop = 0;
+      let settleTimer = 0;
+      let searchTimer = 0;
+      const activeTiles = new Set();
+
+      function getOrCreateTile(g) {
+        let tile = tileCache.get(g.url);
+        if (tile) {
+          tile._gif = g;
+          return tile;
+        }
+        tile = document.createElement("button");
+        tile.type = "button";
+        tile.className = "tile";
+        tile._gif = g;
+        tile._urlIdx = 0;
+        tile.play = () => playTileGif(tile);
+        tile.pause = () => pauseTileGif(tile);
+
+        const lbl = document.createElement("div");
+        lbl.className = "lbl";
+        lbl.textContent = g.title;
+        tile.appendChild(lbl);
+        tile.onclick = () => {
+          tile.classList.add("copied");
+          if (tile._copiedTimer) clearTimeout(tile._copiedTimer);
+          tile._copiedTimer = setTimeout(() => {
+            tile._copiedTimer = 0;
+            tile.classList.remove("copied");
+          }, 300);
+          const url = mediaUrl(g.url);
+          holdLoadsForSend();
+          if (bridge) bridge.copyGif(url);
+          else if (navigator.clipboard) navigator.clipboard.writeText(url).catch(() => {});
+        };
+        tileCache.set(g.url, tile);
+        return tile;
+      }
+
+      let layoutRetryRaf = 0;
+      function renderVisibleWindow(force, deferHydrate) {
+        const viewH = $body.clientHeight;
+        if (!currentItems.length) return;
+        if (!viewH || !$grid.clientWidth) {
+          if (!layoutRetryRaf) {
+            layoutRetryRaf = requestAnimationFrame(() => {
+              layoutRetryRaf = 0;
+              renderVisibleWindow(true, false);
+            });
+          }
+          return;
+        }
+        const gap = 6;
+        const rowH = ($grid.clientWidth - (cols - 1) * gap) / cols + gap;
+        const totalRows = Math.ceil(currentItems.length / cols);
+        const scrollTop = $body.scrollTop;
+        const deltaY = Math.abs(scrollTop - prevScrollTop);
+        const fastFling = deferHydrate && deltaY > rowH * 0.6;
+        const startRow = Math.min(totalRows - 1, Math.floor(Math.max(0, scrollTop - 8) / rowH));
+        const endRow = Math.min(totalRows, Math.max(startRow + 1, Math.ceil((scrollTop + viewH - 8) / rowH)));
+        const startIdx = startRow * cols;
+        const endIdx = Math.min(currentItems.length, endRow * cols);
+        if (!force && startIdx === renderedStart && endIdx === renderedEnd) return;
+        prevScrollTop = scrollTop;
+        renderedStart = startIdx;
+        renderedEnd = endIdx;
+
+        $grid.style.paddingTop = (startRow * rowH) + "px";
+        $grid.style.paddingBottom = ((totalRows - endRow) * rowH) + "px";
+
+        const nextTiles = currentItems.slice(startIdx, endIdx).map(getOrCreateTile);
+        const nextActive = new Set(nextTiles);
+        for (const prev of activeTiles) {
+          if (!nextActive.has(prev)) {
+            dehydrateTile(prev);
+            if (!prev._canvas) tileCache.delete(prev._gif.url);
+            prev.remove();
+          }
+        }
+        if (tileCache.size > 120) {
+          for (const [k, t] of tileCache) {
+            if (tileCache.size <= 120) break;
+            if (nextActive.has(t) || t._active) continue;
+            discardCanvas(t);
+            tileCache.delete(k);
+          }
+        }
+        activeTiles.clear();
+        nextTiles.forEach((tile, i) => {
+          const existing = $grid.children[i];
+          if (existing !== tile) $grid.insertBefore(tile, existing || null);
+          activeTiles.add(tile);
+        });
+
+        clearTimeout(settleTimer);
+        if (fastFling) {
+          settleTimer = setTimeout(() => renderVisibleWindow(true, false), 55);
+          return;
+        }
+        nextTiles.forEach((tile, i) => activateTile(tile, i));
+        pumpLoadQueue();
+      }
+
+      if (typeof ResizeObserver === "function") {
+        new ResizeObserver(() => {
+          if (!document.hidden && currentItems.length && $body.clientHeight > 0 && $grid.clientWidth > 0) {
+            if (!activeTiles.size) renderVisibleWindow(true, false);
+          }
+        }).observe($body);
+      }
+
+      window.addEventListener("resize", () => {
+        renderVisibleWindow(true, false);
+      });
+
+      function resumeViewport() {
+        if (document.hidden || !currentItems.length) return;
+        renderVisibleWindow(true, false);
+      }
+
+      window.onPanelHidden = releaseAllViewportResources;
+      window.onPanelShown = resumeViewport;
+
+      document.addEventListener("visibilitychange", () => {
+        if (document.hidden) releaseAllViewportResources();
+        else resumeViewport();
+      });
+
+      window.addEventListener("pageshow", resumeViewport);
+      window.addEventListener("focus", () => {
+        if (!document.hidden && currentItems.length && !activeTiles.size) {
+          resumeViewport();
+        } else if (!document.hidden && activeTiles.size) {
+          pumpLoadQueue();
+        }
+      });
+      window.addEventListener("pagehide", releaseAllViewportResources);
+
+      $body.addEventListener("scroll", () => {
+        if (scrollRaf) return;
+        scrollRaf = requestAnimationFrame(() => {
+          scrollRaf = 0;
+          renderVisibleWindow(false, true);
+        });
+      }, { passive: true });
+
+      function sortItems(items, mode) {
+        const hasTs = items.some((x) => x.ts > 0);
+        items.sort((a, b) => {
+          if (mode === "oldest") return hasTs ? (a.ts - b.ts || a.gIdx - b.gIdx) : (a.gIdx - b.gIdx);
+          if (mode === "az") return a.title.localeCompare(b.title, undefined, { numeric: true, sensitivity: "base" });
+          if (mode === "za") return b.title.localeCompare(a.title, undefined, { numeric: true, sensitivity: "base" });
+          return hasTs ? (b.ts - a.ts || b.gIdx - a.gIdx) : (b.gIdx - a.gIdx);
+        });
+      }
+
+      function renderGrid() {
+        if (settleTimer) { clearTimeout(settleTimer); settleTimer = 0; }
+        releaseAllViewportResources();
+        $grid.textContent = "";
+        $grid.style.paddingTop = "0px";
+        $grid.style.paddingBottom = "0px";
+        prevScrollTop = 0;
+
+        if (!packs.length) {
+          currentItems = [];
+          $emptyTitle.textContent = "No GIF packs loaded";
+          $emptyDesc.textContent = "Open the app to import your JSON file or sync via GitHub Gist ID.";
+          $empty.hidden = false;
+          return;
+        }
+        const q = query.trim().toLowerCase();
+        const target = activePackId === "all" ? packs : packs.filter((p) => p.id === activePackId);
+        const items = [];
+        let gIdx = 0;
+        const seenUrls = new Set();
+        for (const p of target) {
+          for (const g of p.gifs) {
+            if (seenUrls.has(g.url) || (q && !(g.title + " " + p.name).toLowerCase().includes(q))) { gIdx++; continue; }
+            seenUrls.add(g.url);
+            items.push({ url: g.url, preview: g.preview, title: g.title, ts: g.ts, gIdx: gIdx++ });
+          }
+        }
+        if (!items.length) {
+          currentItems = [];
+          $emptyTitle.textContent = "No matching GIFs";
+          $emptyDesc.textContent = "Try clearing the search filter.";
+          $empty.hidden = false;
+          return;
+        }
+        sortItems(items, sortOrder);
+        currentItems = items;
+        $empty.hidden = true;
+        $body.scrollTop = 0;
+        renderVisibleWindow(true, false);
+      }
+
+      function readSortOrder() {
+        return (bridge && typeof bridge.getSortOrder === "function") ? (bridge.getSortOrder() || "newest") : "newest";
+      }
+
+      function readPackSortOrder() {
+        return (bridge && typeof bridge.getPackSortOrder === "function") ? (bridge.getPackSortOrder() || "newest") : "newest";
+      }
+
+      window.reloadPacksFromAndroid = function () {
+        sortOrder = readSortOrder();
+        packSortOrder = readPackSortOrder();
+        packs = parsePacks(bridge ? bridge.getStoredJson() : "");
+        if (activePackId === null && packs.length) activePackId = sortPacks(packs, packSortOrder)[0].id;
+        renderTabs();
+        renderGrid();
+      };
+
+      window.setMobileDataMode = function (isMobile) {
+        const next = !!isMobile;
+        if (mobileDataMode === next) return;
+        mobileDataMode = next;
+        for (const t of activeTiles) {
+          if (!t._loaded && !t._hasSlot) {
+            t._urls = null;
+            t._urlIdx = 0;
+            visQueue.add(t);
+          }
+          if (!t._animLoaded && !t._hasAnimSlot) {
+            t._animUrls = null;
+            t._animUrlIdx = 0;
+          }
+        }
+        pumpLoadQueue();
+      };
+
+      function closeSearch() {
+        if (searchTimer) { clearTimeout(searchTimer); searchTimer = 0; }
+        $searchWrap.classList.remove("open");
+        $searchBtn.classList.remove("active");
+        $searchInput.blur();
+        if (bridge) bridge.setFocusable(false);
+      }
+
+      $searchBtn.onclick = () => {
+        const opening = !$searchWrap.classList.contains("open");
+        if (opening) {
+          $searchWrap.classList.add("open");
+          $searchBtn.classList.add("active");
+          if (bridge) bridge.setFocusable(true);
+          setTimeout(() => $searchInput.focus(), 50);
+        } else {
+          query = "";
+          $searchInput.value = "";
+          closeSearch();
+          renderGrid();
+        }
+      };
+
+      document.getElementById("searchDoneBtn").onclick = closeSearch;
+      $searchInput.oninput = () => {
+        query = $searchInput.value;
+        if (searchTimer) clearTimeout(searchTimer);
+        searchTimer = setTimeout(() => {
+          searchTimer = 0;
+          renderGrid();
+        }, 90);
+      };
+
+      $colsBtn.onclick = () => {
+        if (settleTimer) { clearTimeout(settleTimer); settleTimer = 0; }
+        releaseAllViewportResources();
+        cols = cols === 3 ? 4 : (cols === 4 ? 5 : 3);
+        savePickerPreferences();
+        document.documentElement.style.setProperty("--cols", String(cols));
+        $colsBtn.textContent = cols + "x";
+        $body.scrollTop = 0;
+        prevScrollTop = 0;
+        renderVisibleWindow(true, false);
+      };
+
+      document.getElementById("emptySetupBtn").onclick = () => { releaseAllViewportResources(); if (bridge) bridge.openSetup(); };
+      document.getElementById("minBtn").onclick = () => { releaseAllViewportResources(); closeSearch(); if (bridge) bridge.collapse(); };
+      document.getElementById("closeBtn").onclick = () => { releaseAllViewportResources(); if (bridge) bridge.stopBubble(); };
+
+      mobileDataMode = readMobileDataFlag();
+      document.documentElement.style.setProperty("--cols", String(cols));
+      $colsBtn.textContent = cols + "x";
+      window.reloadPacksFromAndroid();
+    })();
+  </script>
+</body>
+</html>

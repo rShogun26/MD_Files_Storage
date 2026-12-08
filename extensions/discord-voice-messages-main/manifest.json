@@ -1,0 +1,36 @@
+{
+  "manifest_version": 3,
+  "name": "Discord Voice Message Recorder",
+  "version": "1.2.0",
+  "description": "Record, pause, upload, and send real Discord Voice Messages on Discord Web.",
+  "icons": {
+    "16": "icons/icon16.png",
+    "48": "icons/icon48.png",
+    "128": "icons/icon128.png"
+  },
+  "host_permissions": ["https://discord.com/*"],
+  "action": {
+    "default_popup": "popup.html",
+    "default_title": "Discord Voice Message",
+    "default_icon": {
+      "16": "icons/icon16.png",
+      "48": "icons/icon48.png",
+      "128": "icons/icon128.png"
+    }
+  },
+  "content_scripts": [
+    {
+      "matches": ["https://discord.com/*"],
+      "js": ["net-hook.js"],
+      "run_at": "document_start",
+      "world": "MAIN"
+    },
+    {
+      "matches": ["https://discord.com/*"],
+      "js": ["ogg-opus.js", "voice-modal.js"],
+      "css": ["voice-modal.css"],
+      "run_at": "document_idle",
+      "world": "ISOLATED"
+    }
+  ]
+}

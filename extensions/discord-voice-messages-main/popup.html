@@ -1,0 +1,85 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <title>Discord Voice Message</title>
+  <style>
+    * { box-sizing: border-box; }
+    body {
+      margin: 0;
+      width: 280px;
+      background: #313338;
+      color: #dbdee1;
+      font-family: "gg sans", "Noto Sans", system-ui, -apple-system, sans-serif;
+      font-size: 13px;
+    }
+    .header {
+      background: #1e1f22;
+      padding: 12px 14px;
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      border-bottom: 1px solid rgba(255,255,255,0.08);
+    }
+    .title { font-weight: 700; font-size: 12px; letter-spacing: 0.04em; color: #b5bac1; text-transform: uppercase; }
+    .body { padding: 14px; }
+    .status-card {
+      background: #2b2d31;
+      border-radius: 6px;
+      padding: 10px 12px;
+      margin-bottom: 12px;
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+    }
+    .badge {
+      font-size: 11px;
+      font-weight: 700;
+      color: #949ba4;
+    }
+    .badge.rec { color: #f23f43; }
+    .badge.paused { color: #f0b232; }
+    .timer { font-variant-numeric: tabular-nums; font-weight: 700; color: #f2f3f5; }
+    .row { display: flex; gap: 8px; }
+    .btn {
+      width: 100%;
+      background: #5865f2;
+      color: #fff;
+      border: none;
+      border-radius: 3px;
+      padding: 9px 12px;
+      font-size: 13px;
+      font-weight: 500;
+      cursor: pointer;
+    }
+    .btn:hover { background: #4752c4; }
+    .btn.secondary { background: #4e5058; }
+    .btn.secondary:hover { background: #6d6f78; }
+    .btn.danger { background: #da373c; }
+    .btn.danger:hover { background: #a12828; }
+    .note { margin: 10px 0 0; font-size: 11px; color: #949ba4; line-height: 1.4; }
+  </style>
+</head>
+<body>
+  <div class="header">
+    <span class="title">Voice Message</span>
+  </div>
+  <div class="body">
+    <div class="status-card">
+      <span class="badge" id="state-label">Ready</span>
+      <span class="timer" id="timer-label">0:00</span>
+    </div>
+
+    <button class="btn" id="open-btn">Open Recorder in Discord</button>
+    <div class="row" id="rec-controls" style="display:none; margin-top:8px;">
+      <button class="btn secondary" id="pause-btn">Pause</button>
+      <button class="btn danger" id="stop-btn">Stop</button>
+    </div>
+
+    <p class="note" id="note">
+      Supports Pause/Resume and continues recording even when you switch to another tab.
+    </p>
+  </div>
+  <script src="popup.js"></script>
+</body>
+</html>

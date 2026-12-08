@@ -1,0 +1,442 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <title>Discord Voice &amp; GIF Packs</title>
+  <style>
+    * { box-sizing: border-box; }
+    :root {
+      --popup-w: 540px;
+      --popup-cols: 5;
+      --popup-grid-h: 400px;
+    }
+    html {
+      margin: 0;
+      padding: 0;
+      max-height: 600px;
+      overflow: hidden;
+      background: #313338;
+    }
+    body {
+      margin: 0;
+      width: var(--popup-w);
+      min-width: 280px;
+      max-width: 620px;
+      max-height: 600px;
+      display: flex;
+      flex-direction: column;
+      overflow: hidden;
+      background: #313338;
+      color: #dbdee1;
+      font-family: "gg sans", "Noto Sans", system-ui, -apple-system, sans-serif;
+      font-size: 13px;
+    }
+    .header {
+      background: #1e1f22;
+      padding: 10px 12px;
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      gap: 8px;
+      border-bottom: 1px solid rgba(255,255,255,0.08);
+      flex-shrink: 0;
+    }
+    .tabs {
+      display: inline-flex;
+      background: #2b2d31;
+      border-radius: 6px;
+      padding: 2px;
+      gap: 2px;
+    }
+    .tab-btn {
+      background: transparent;
+      border: none;
+      color: #949ba4;
+      font-size: 11px;
+      font-weight: 700;
+      letter-spacing: 0.03em;
+      text-transform: uppercase;
+      padding: 5px 10px;
+      border-radius: 4px;
+      cursor: pointer;
+      transition: background 0.12s ease, color 0.12s ease;
+    }
+    .tab-btn:hover { color: #dbdee1; }
+    .tab-btn.active {
+      background: #5865f2;
+      color: #ffffff;
+    }
+    .size-control {
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      background: #2b2d31;
+      border: 1px solid rgba(255,255,255,0.07);
+      border-radius: 999px;
+      padding: 3px 8px;
+    }
+    .size-label {
+      font-size: 10px;
+      font-weight: 700;
+      color: #949ba4;
+      min-width: 14px;
+      text-align: center;
+    }
+    .size-slider {
+      width: 64px;
+      accent-color: #5865f2;
+      cursor: pointer;
+      margin: 0;
+    }
+    .panel {
+      display: none;
+      padding: 10px 12px;
+    }
+    .panel.active {
+      display: flex;
+      flex-direction: column;
+      flex: 1 1 auto;
+      min-height: 0;
+      overflow: hidden;
+    }
+    .status-card {
+      background: #2b2d31;
+      border-radius: 6px;
+      padding: 10px 12px;
+      margin-bottom: 12px;
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+    }
+    .badge {
+      font-size: 11px;
+      font-weight: 700;
+      color: #949ba4;
+    }
+    .badge.rec { color: #f23f43; }
+    .badge.paused { color: #f0b232; }
+    .timer { font-variant-numeric: tabular-nums; font-weight: 700; color: #f2f3f5; }
+    .row { display: flex; gap: 6px; align-items: center; flex-shrink: 0; }
+    .btn {
+      width: 100%;
+      background: #5865f2;
+      color: #fff;
+      border: none;
+      border-radius: 4px;
+      padding: 8px 10px;
+      font-size: 12px;
+      font-weight: 600;
+      cursor: pointer;
+      white-space: nowrap;
+    }
+    .btn:hover:not(:disabled) { background: #4752c4; }
+    .btn:disabled { opacity: 0.48; cursor: not-allowed; }
+    .btn.secondary { background: #4e5058; }
+    .btn.secondary:hover:not(:disabled) { background: #6d6f78; }
+    .btn.danger { background: #da373c; }
+    .btn.danger:hover:not(:disabled) { background: #a12828; }
+    .btn.auto { width: auto; flex-shrink: 0; }
+    .btn.sm { padding: 6px 9px; font-size: 11px; }
+    .note { margin: 10px 0 0; font-size: 11px; color: #949ba4; line-height: 1.4; }
+
+    /* GIFs panel */
+    .gif-drawer {
+      display: none;
+      flex-direction: column;
+      gap: 7px;
+      background: #2b2d31;
+      border: 1px solid rgba(255,255,255,0.06);
+      border-radius: 6px;
+      padding: 9px;
+      margin-top: 8px;
+      flex-shrink: 0;
+    }
+    .gif-drawer.open { display: flex; }
+    .input, .textarea {
+      width: 100%;
+      background: #1e1f22;
+      color: #dbdee1;
+      border: 1px solid rgba(255,255,255,0.1);
+      border-radius: 4px;
+      padding: 6px 8px;
+      font-size: 12px;
+      font-family: inherit;
+      outline: none;
+    }
+    .input:focus, .textarea:focus { border-color: #5865f2; }
+    .textarea {
+      min-height: 58px;
+      max-height: 110px;
+      resize: vertical;
+      font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+      font-size: 11px;
+    }
+    .packs-bar {
+      display: flex;
+      gap: 5px;
+      overflow-x: auto;
+      overflow-y: hidden;
+      padding: 8px 0 6px;
+      flex-shrink: 0;
+      scrollbar-width: thin;
+      scrollbar-color: rgba(255,255,255,0.16) transparent;
+    }
+    .packs-bar::-webkit-scrollbar {
+      height: 4px;
+    }
+    .packs-bar::-webkit-scrollbar-track {
+      background: transparent;
+    }
+    .packs-bar::-webkit-scrollbar-thumb {
+      background: rgba(255,255,255,0.16);
+      border-radius: 999px;
+      border: none;
+    }
+    .packs-bar::-webkit-scrollbar-button {
+      display: none;
+      width: 0;
+      height: 0;
+    }
+    .pack-tab {
+      display: inline-flex;
+      align-items: center;
+      gap: 5px;
+      padding: 5px 9px;
+      border-radius: 999px;
+      border: 1px solid rgba(255,255,255,0.08);
+      background: #2b2d31;
+      color: #b5bac1;
+      font-size: 11px;
+      font-weight: 600;
+      cursor: pointer;
+      white-space: nowrap;
+      flex-shrink: 0;
+    }
+    .pack-tab:hover { background: #383a40; color: #f2f3f5; }
+    .pack-tab.active {
+      background: #5865f2;
+      border-color: #5865f2;
+      color: #ffffff;
+    }
+    .pack-count {
+      font-size: 10px;
+      padding: 0 5px;
+      border-radius: 999px;
+      background: rgba(0,0,0,0.25);
+    }
+    .pack-api {
+      font-size: 9px;
+      padding: 0 4px;
+      border-radius: 3px;
+      background: rgba(35,165,90,0.28);
+      color: #7ee2a8;
+    }
+    .pack-tab.active .pack-api {
+      background: rgba(255,255,255,0.22);
+      color: #fff;
+    }
+    .gif-grid-wrap {
+      margin-top: 8px;
+      flex: 1 1 auto;
+      min-height: 0;
+      max-height: var(--popup-grid-h);
+      overflow-y: auto;
+      overflow-x: hidden;
+      overscroll-behavior: contain;
+      padding-right: 4px;
+      scrollbar-width: thin;
+      scrollbar-color: rgba(255,255,255,0.18) transparent;
+    }
+    .gif-grid-wrap::-webkit-scrollbar {
+      width: 6px;
+    }
+    .gif-grid-wrap::-webkit-scrollbar-track {
+      background: transparent;
+    }
+    .gif-grid-wrap::-webkit-scrollbar-thumb {
+      background: rgba(255,255,255,0.16);
+      border-radius: 999px;
+      border: none;
+    }
+    .gif-grid-wrap::-webkit-scrollbar-thumb:hover {
+      background: rgba(255,255,255,0.28);
+    }
+    .gif-grid-wrap::-webkit-scrollbar-button {
+      display: none;
+      width: 0;
+      height: 0;
+    }
+    .gif-grid-wrap::-webkit-scrollbar-corner {
+      background: transparent;
+    }
+    .gif-grid {
+      display: grid;
+      grid-template-columns: repeat(var(--popup-cols), minmax(0, 1fr));
+      gap: 6px;
+    }
+    @keyframes gif-pulse {
+      0%, 100% { background-color: #23252a; }
+      50% { background-color: #2c2e35; }
+    }
+    .gif-card {
+      position: relative;
+      aspect-ratio: 4 / 3;
+      background: #1e1f22;
+      border: 1px solid rgba(255,255,255,0.06);
+      border-radius: 5px;
+      overflow: hidden;
+      cursor: pointer;
+      padding: 0;
+      display: block;
+      width: 100%;
+      user-select: none;
+      contain: layout paint style;
+    }
+    .gif-card.is-loading {
+      animation: gif-pulse 1.2s ease-in-out infinite;
+    }
+    .gif-card.is-error::after {
+      content: "!";
+      position: absolute;
+      inset: 0;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      color: #6d6f78;
+      font-size: 13px;
+      font-weight: 700;
+      pointer-events: none;
+    }
+    .gif-sentinel {
+      grid-column: 1 / -1;
+      height: 1px;
+      pointer-events: none;
+    }
+    .gif-card:hover { border-color: #5865f2; }
+    .gif-card:focus-visible { outline: 2px solid #5865f2; outline-offset: 2px; }
+    .gif-card img {
+      position: absolute;
+      inset: 0;
+      width: 100%;
+      height: 100%;
+      object-fit: cover;
+      display: block;
+      pointer-events: none;
+    }
+    .gif-card img.gif-thumb {
+      z-index: 1;
+    }
+    .gif-card img.gif-anim {
+      z-index: 2;
+      opacity: 0;
+      transition: opacity 0.12s ease;
+    }
+    .gif-card img.gif-anim.ready {
+      opacity: 1;
+    }
+    .gif-copy {
+      position: absolute;
+      top: 4px;
+      right: 4px;
+      z-index: 3;
+      border: none;
+      border-radius: 3px;
+      background: rgba(17,18,20,0.85);
+      color: #dbdee1;
+      font-size: 10px;
+      font-weight: 600;
+      padding: 2px 5px;
+      cursor: pointer;
+      opacity: 0;
+    }
+    .gif-card:hover .gif-copy { opacity: 1; }
+    .gif-copy:hover { background: #5865f2; color: #fff; }
+    .gif-empty {
+      text-align: center;
+      padding: 20px 10px;
+      color: #949ba4;
+      font-size: 11px;
+      line-height: 1.45;
+      background: #2b2d31;
+      border-radius: 6px;
+    }
+    .gif-status {
+      margin-top: 6px;
+      font-size: 11px;
+      color: #949ba4;
+      min-height: 15px;
+      flex-shrink: 0;
+    }
+    .gif-status.ok { color: #7ee2a8; }
+    .gif-status.err { color: #f23f43; }
+  </style>
+</head>
+<body>
+  <div class="header">
+    <div class="tabs" role="tablist" aria-label="Extension modes">
+      <button type="button" class="tab-btn active" id="tab-voice" role="tab" aria-selected="true">Voice</button>
+      <button type="button" class="tab-btn" id="tab-gifs" role="tab" aria-selected="false">GIFs</button>
+    </div>
+    <label class="size-control" title="Release slider to change columns (3x–6x, saved automatically)">
+      <span class="size-label" id="popup-size-label">5x</span>
+      <input type="range" class="size-slider" id="popup-size-slider" min="0" max="3" step="1" value="2" aria-label="Grid columns" />
+    </label>
+  </div>
+
+  <div class="panel active" id="panel-voice" role="tabpanel">
+    <div class="status-card">
+      <span class="badge" id="state-label">Ready</span>
+      <span class="timer" id="timer-label">0:00</span>
+    </div>
+
+    <button class="btn" id="open-btn">Open Recorder in Discord</button>
+    <div class="row" id="rec-controls" style="display:none; margin-top:8px;">
+      <button class="btn secondary" id="pause-btn">Pause</button>
+      <button class="btn danger" id="stop-btn">Stop</button>
+    </div>
+
+    <p class="note" id="note">
+      Supports Pause/Resume and continues recording even when you switch to another tab.
+    </p>
+  </div>
+
+  <div class="panel" id="panel-gifs" role="tabpanel">
+    <div class="row">
+      <button type="button" class="btn sm" id="open-gif-modal-btn">Open in Discord</button>
+      <button type="button" class="btn secondary sm auto" id="toggle-import-btn">Import / Sync</button>
+    </div>
+
+    <div class="gif-drawer" id="gif-drawer">
+      <div class="row">
+        <input type="text" class="input" id="sync-url-input" placeholder="GitHub Gist ID or JSON URL" />
+        <button type="button" class="btn sm auto" id="sync-api-btn">Sync</button>
+      </div>
+      <div class="row">
+        <input type="text" class="input" id="pack-name-input" placeholder="Pack name (optional)" />
+        <button type="button" class="btn secondary sm auto" id="upload-json-btn">JSON File</button>
+        <button type="button" class="btn secondary sm auto" id="export-json-btn">Export</button>
+        <input type="file" id="json-file-input" accept=".json,application/json" style="display:none" />
+      </div>
+      <textarea class="textarea" id="paste-json-input" placeholder='Paste JSON packs or URLs...'></textarea>
+      <button type="button" class="btn sm" id="import-paste-btn">Import Pasted JSON</button>
+    </div>
+
+    <div class="packs-bar" id="packs-bar" role="tablist" aria-label="GIF Packs"></div>
+
+    <div class="row" id="gif-search-row" style="display:none;">
+      <input type="search" class="input" id="gif-search-input" placeholder="Search active pack..." />
+      <button type="button" class="btn danger sm auto" id="delete-pack-btn" title="Delete active pack">Del</button>
+    </div>
+
+    <div class="gif-grid-wrap" id="gif-grid-wrap">
+      <div class="gif-grid" id="gif-grid"></div>
+      <div class="gif-empty" id="gif-empty" style="display:none;"></div>
+    </div>
+
+    <div class="gif-status" id="gif-status">Click any GIF to send in Discord (or copy URL).</div>
+  </div>
+
+  <script src="gif-store.js"></script>
+  <script src="popup.js"></script>
+</body>
+</html>
