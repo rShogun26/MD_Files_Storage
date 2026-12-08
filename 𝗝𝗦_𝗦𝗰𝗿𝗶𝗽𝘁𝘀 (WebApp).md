@@ -15,105 +15,31 @@ Captures screenshots cleanly directly from your browser toolbar via an unpacked 
 
 ---
 
-## 2. Google Classroom — Single Class Files Downloader (Chrome Extension)
-
-Scans a Google Classroom **Classwork** and **Stream** page, expands collapsed posts, groups all attached PDFs, Docs, Slides, and Sheets by **Category**, **Topic**, or **File Type**, and downloads your selected files as a folder-grouped **`.zip`** (with zero CORS errors) or via fast direct download.
-
-#### Download:
-- **[Download Classroom Downloader Extension (.zip)](https://github.com/rShogun26/MD_Files_Storage/releases/download/extensions-latest/classroom-downloader-extension.zip)** *(instant download from `extensions/classroom-downloader-extension`)*
-
-#### How to Install & Use:
-1. Click the download link above and unzip `classroom-downloader-extension.zip`.
-2. Open `chrome://extensions` in Chrome and turn **Developer mode** ON (top-right).
-3. Click **Load unpacked** and select the unzipped `classroom-downloader-extension` folder.
-4. Pin **Classroom Downloader (ZIP)** to your toolbar, open any course on `classroom.google.com`, and click the green Classroom icon.
-5. Pick your grouping (**Category** / **Topic** / **File Type**) and select files, then click the top-right **ZIP** icon for a folder-grouped `.zip` or **Download Selected** for direct downloads.
-
----
-
-## 3. Video & Audio Changer (Media Booster Bookmarklet)
-
-Adds a floating HUD on any webpage to adjust video/audio playback speed (`0.1x`–`16x`) and boost volume up to `1000%` using the Web Audio API (including Shadow DOM & same-origin iframes).
-
-#### How to Use:
-1. Right-click your browser's **Bookmarks Bar** -> **Add Page / Add Bookmark**.
-2. Set the **Name** to `Media Booster` and paste the bookmarklet code below into the **URL** field.
-3. Click the bookmark on any page with video or audio. Type commands like `2` (speed), `1.5 200` (speed + volume %), `v3` (300% volume), or `r` (reset).
-
-#### Bookmarklet (`script.js`):
-<details>
-<summary>Click to expand bookmarklet</summary>
-
-```javascript
-javascript:(()=>{try{const%20s=window.__mediaBooster=window.__mediaBooster||{ctx:null,gain:null,hooked:new%20WeakSet(),speed:1,volume:1,observing:false,host:null,syncUI:null};const%20g=(k,d)=>{try{const%20v=parseFloat(localStorage.getItem(k));return%20isNaN(v)?d:v}catch{return%20d}};const%20p=(k,v)=%3E{try{localStorage.setItem(k,String(v))}catch{}};if(!s.init){s.speed=g(%27boostPlaybackSpeed%27,1);s.volume=g(%27boostVolume%27,1);s.init=true}const%20ens=()=%3E{if(!s.ctx&&s.volume%3E1){const%20C=window.AudioContext||window.webkitAudioContext;if(C){s.ctx=new%20C();s.gain=s.ctx.createGain();s.gain.connect(s.ctx.destination)}}if(s.ctx){if(s.ctx.state===%27suspended%27)s.ctx.resume().catch(()=%3E{});if(s.gain)s.gain.gain.value=s.volume}};const%20ok=el=%3E{const%20u=el.currentSrc||el.src;if(!u||u.startsWith(%27blob:%27)||u.startsWith(%27data:%27))return%20true;try{return%20new%20URL(u,location.href).origin===location.origin||Boolean(el.crossOrigin)}catch{return%20false}};const%20app=el=%3E{if(!el||(el.tagName!==%27VIDEO%27&&el.tagName!==%27AUDIO%27))return;if(s.speed%3E0&&Math.abs(el.playbackRate-s.speed)%3E0.01){try{el.playbackRate=s.speed}catch{}}ens();if(s.hooked.has(el)){el.volume=1}else%20if(s.volume%3E1&&s.ctx&&s.gain&&ok(el)){try{const%20src=s.ctx.createMediaElementSource(el);src.connect(s.gain);s.hooked.add(el);el.volume=1}catch{el.volume=Math.min(1,Math.max(0,s.volume))}}else{el.volume=Math.min(1,Math.max(0,s.volume))}};const%20scan=(r=document)=%3E{if(!r)return;r.querySelectorAll(%27video,audio%27).forEach(app);r.querySelectorAll(%27*%27).forEach(el=%3E{if(el.shadowRoot&&el!==s.host)scan(el.shadowRoot);if(el.tagName===%27IFRAME%27){try{if(el.contentDocument)scan(el.contentDocument)}catch{}}})};const%20upd=(sp,vl,txt=true)=%3E{if(sp!==null&&!isNaN(sp)){s.speed=Math.min(16,Math.max(0.0625,Math.round(sp*100)/100));p(%27boostPlaybackSpeed%27,s.speed)}if(vl!==null&&!isNaN(vl)){s.volume=Math.min(10,Math.max(0,Math.round(vl*100)/100));p(%27boostVolume%27,s.volume)}ens();scan();if(s.syncUI)s.syncUI(txt)};const%20parse=raw=%3E{const%20str=raw.trim().toLowerCase();if(!str)return;if(str===%27r%27||str===%27reset%27){upd(1,1,false);return}const%20nv=v=%3Ev%3E10?v/100:v;if(/^[v,/]/.test(str)||(str.endsWith(%27%%27)&&!/\s/.test(str))){const%20v=parseFloat(str.replace(/^[v,/]|%/g,%27%27));if(!isNaN(v)&&v%3E=0)upd(null,nv(v),false);return}const%20pts=str.split(/[\s,\/]+/).filter(Boolean);if(pts.length===1){const%20sp=parseFloat(pts[0]);if(!isNaN(sp)&&sp%3E=0.1&&sp%3C=16)upd(sp,null,false)}else%20if(pts.length%3E=2){const%20sp=parseFloat(pts[0]),vr=parseFloat(pts[1].replace(/%/,%27%27));upd(!isNaN(sp)&&sp%3E=0.1&&sp%3C=16?sp:null,!isNaN(vr)&&vr%3E=0?(pts[1].endsWith(%27%%27)?vr/100:nv(vr)):null,false)}};if(!s.observing){s.observing=true;const%20fn=e=%3E{const%20t=e.composedPath?e.composedPath()[0]:e.target;if(t&&(t.tagName===%27VIDEO%27||t.tagName===%27AUDIO%27))app(t)};[%27play%27,%27loadedmetadata%27,%27ratechange%27].forEach(ev=%3Ewindow.addEventListener(ev,fn,true));[%27click%27,%27keydown%27,%27touchstart%27].forEach(ev=%3Ewindow.addEventListener(ev,()=%3E{if(s.ctx&&s.ctx.state===%27suspended%27)s.ctx.resume().catch(()=%3E{})},{capture:true,passive:true}));const%20obs=new%20MutationObserver(ms=%3E{for(const%20m%20of%20ms)for(const%20n%20of%20m.addedNodes)if(n.nodeType===1&&n!==s.host){if(n.tagName===%27VIDEO%27||n.tagName===%27AUDIO%27)app(n);else%20if(n.querySelectorAll){n.querySelectorAll(%27video,audio%27).forEach(app);if(n.shadowRoot)scan(n.shadowRoot)}}});if(document.documentElement)obs.observe(document.documentElement,{childList:true,subtree:true})}ens();scan();if(s.host&&s.host.isConnected){s.host.remove();s.host=null;return}const%20h=(t,a={},...c)=%3E{const%20e=document.createElement(t);for(const[k,v]of%20Object.entries(a)){if(k===%27className%27)e.className=v;else%20if(k.startsWith(%27on%27)&&typeof%20v===%27function%27)e.addEventListener(k.slice(2).toLowerCase(),v);else%20e.setAttribute(k,v)}for(const%20x%20of%20c)if(x!=null)e.appendChild(typeof%20x===%27string%27?document.createTextNode(x):x);return%20e};const%20host=h(%27div%27,{id:%27__media_booster_hud%27});s.host=host;const%20sh=host.attachShadow({mode:%27open%27});const%20st=h(%27style%27,{},%27:host{all:initial;position:fixed;top:18px;right:18px;z-index:2147483647;font-family:system-ui,-apple-system,sans-serif}.card{width:300px;background:rgba(16,16,22,.95);backdrop-filter:blur(12px);color:#f3f4f6;border:1px%20solid%20rgba(255,255,255,.14);border-radius:12px;padding:14px;box-shadow:0%2012px%2032px%20rgba(0,0,0,.55)}.hdr{display:flex;justify-content:space-between;align-items:center;margin-bottom:10px}.title{font-weight:700;font-size:13px;color:#fff}.badges{display:flex;gap:6px;align-items:center}.badge{background:rgba(99,102,241,.22);color:#a5b4fc;border:1px%20solid%20rgba(99,102,241,.4);padding:2px%207px;border-radius:6px;font-size:12px;font-weight:700}.close{background:none;border:none;color:#9ca3af;cursor:pointer;font-size:15px;padding:0%204px}.close:hover{color:#fff}.cmd{width:100%;box-sizing:border-box;background:rgba(0,0,0,.45);border:1.5px%20solid%20rgba(99,102,241,.7);color:#fff;border-radius:8px;padding:8px%2010px;font-size:15px;font-weight:600;outline:none;margin-bottom:8px}.cmd:focus{border-color:#818cf8;box-shadow:0%200%200%203px%20rgba(99,102,241,.25)}.hint{font-size:11px;color:#9ca3af;margin-bottom:10px;display:flex;justify-content:space-between}.row{display:flex;align-items:center;justify-content:space-between;gap:4px;margin-top:6px}.lbl{font-size:11px;color:#9ca3af;font-weight:600;width:42px}.pills{display:flex;gap:4px;flex:1;justify-content:flex-end}.pill{background:rgba(255,255,255,.08);border:1px%20solid%20rgba(255,255,255,.1);color:#d1d5db;border-radius:6px;padding:4px%207px;font-size:11px;font-weight:600;cursor:pointer}.pill:hover{background:rgba(255,255,255,.16);color:#fff}.pill.active{background:#4f46e5;border-color:#6366f1;color:#fff}%27);const%20sb=h('span',{className:'badge'}),vb=h('span',{className:'badge'}),cls=()=%3E{if(s.host){s.host.remove();s.host=null}};const%20inp=h('input',{className:'cmd',type:'text',placeholder:'e.g.%202%20or%201.5%20200%20or%20v3%20or%20r',onInput:e=%3Eparse(e.target.value)});inp.addEventListener('keydown',e=%3E{e.stopPropagation();if(e.key==='Enter'||e.key==='Escape'){e.preventDefault();cls()}else%20if(e.key==='ArrowUp'||e.key==='ArrowDown'){e.preventDefault();const%20d=e.key==='ArrowUp'?1:-1;if(e.shiftKey)upd(null,s.volume+d*.25,true);else%20upd(s.speed+d*.25,null,true)}});['keyup','keypress'].forEach(ev=%3Einp.addEventListener(ev,e=%3Ee.stopPropagation()));const%20sps=[1,1.25,1.5,2,3],vps=[1,1.5,2,3,4];const%20sBtns=sps.map(x=%3Eh('button',{className:'pill',onClick:()=%3E{upd(x,null,true);inp.focus()}},%60${x}x%60));const%20vBtns=vps.map(x=%3Eh('button',{className:'pill',onClick:()=%3E{upd(null,x,true);inp.focus()}},%60${x*100}%%60));s.syncUI=txt=%3E{sb.textContent=%60%E2%9A%A1%20${s.speed}x%60;vb.textContent=%60%F0%9F%94%8A%20${Math.round(s.volume*100)}%%60;if(txt)inp.value=%60${s.speed}%20${Math.round(s.volume*100)}%%60;sBtns.forEach((b,i)=%3Eb.classList.toggle('active',Math.abs(s.speed-sps[i])%3C.01));vBtns.forEach((b,i)=%3Eb.classList.toggle('active',Math.abs(s.volume-vps[i])%3C.01))};const%20card=h('div',{className:'card'},h('div',{className:'hdr'},h('div',{className:'title'},'Media%20Booster'),h('div',{className:'badges'},sb,vb,h('button',{className:'close',onClick:cls},'%E2%9C%95'))),inp,h('div',{className:'hint'},h('span',{},'Type%20%222%22,%20%221.5%20200%22,%20%22v3%22,%20%22r%22'),h('span',{},'%E2%86%91%E2%86%93%20Spd%20%E2%80%A2%20%E2%87%A7%E2%86%91%E2%86%93%20Vol')),h('div',{className:'row'},h('span',{className:'lbl'},'Speed'),h('div',{className:'pills'},...sBtns)),h('div',{className:'row'},h('span',{className:'lbl'},'Volume'),h('div',{className:'pills'},...vBtns)));sh.append(st,card);(document.body||document.documentElement).appendChild(host);s.syncUI(true);inp.focus();inp.select()}catch(e){alert('Media%20Booster%20Error:%20'+e.message)}})();
-```
-
-</details>
-
----
-
-## 4. Google Photos — Batch Rotate Selected Photos (Bookmarklet)
-
-Batch-rotates multiple selected photos in Google Photos (`90° Left`, `90° Right`, or `180°`) automatically with an optional Turbo Speed toggle.
-
-#### How to Use:
-1. Right-click your browser's **Bookmarks Bar** -> **Add Page / Add Bookmark**.
-2. Set the **Name** to `Rotate Photos` and paste the bookmarklet code below into the **URL** field.
-3. Open [Google Photos](https://photos.google.com), select the photos you want to rotate, and click the bookmark.
-
-#### Bookmarklet (`script.js`):
-<details>
-<summary>Click to expand bookmarklet</summary>
-
-```javascript
-javascript:(function(){const cbs=Array.from(document.querySelectorAll('[role="checkbox"][aria-checked="true"]'));if(!cbs.length){alert("Please select at least one photo first!");return;}const ex=document.getElementById('gp-rot-modal');if(ex)ex.remove();const el=(t,c,x)=>{const e=document.createElement(t);if(c)e.style.cssText=c;if(x)e.textContent=x;return e;};const modal=el('div','position:fixed;top:0;left:0;width:100%;height:100%;background:rgba(0,0,0,0.6);z-index:999999;display:flex;align-items:center;justify-content:center;font-family:Google Sans,Roboto,Arial,sans-serif;');modal.id='gp-rot-modal';const box=el('div','background:#fff;padding:24px;border-radius:12px;box-shadow:0 8px 24px rgba(0,0,0,0.3);text-align:center;min-width:300px;');const title=el('h3','margin:0 0 8px;color:#202124;font-size:18px;',`Batch Rotate (${cbs.length} photos)`);const sub=el('p','margin:0 0 14px;color:#5f6368;font-size:14px;','Choose rotation direction:');const lbl=el('label','display:flex;align-items:center;justify-content:center;gap:8px;margin-bottom:16px;font-size:14px;color:#202124;cursor:pointer;background:#f1f3f4;padding:8px;border-radius:6px;font-weight:500;');const chk=document.createElement('input');chk.type='checkbox';chk.checked=true;chk.style.cursor='pointer';lbl.append(chk,document.createTextNode('⚡ Turbo Speed (Fastest)'));const btnWrap=el('div','display:flex;flex-direction:column;gap:10px;');[{l:'↺ 90° Left (Counter-Clockwise)',t:1},{l:'↻ 90° Right (Clockwise)',t:3},{l:'⇅ 180° (Upside Down)',t:2}].forEach(o=>{const b=el('button','padding:12px;border:none;border-radius:8px;background:#1a73e8;color:#fff;font-size:15px;font-weight:500;cursor:pointer;',o.l);b.onclick=()=>run(o.t,chk.checked);btnWrap.appendChild(b);});const cancel=el('button','padding:10px;border:1px solid #dadce0;border-radius:8px;background:#fff;color:#5f6368;font-size:14px;cursor:pointer;margin-top:4px;','Cancel');cancel.onclick=()=>modal.remove();btnWrap.appendChild(cancel);box.append(title,sub,lbl,btnWrap);modal.appendChild(box);document.body.appendChild(modal);async function run(times,turbo){const status=el('div','background:#202124;color:#fff;padding:12px 24px;border-radius:30px;font-size:15px;box-shadow:0 4px 12px rgba(0,0,0,0.4);','Preparing...');modal.replaceChildren(status);modal.style.background='transparent';modal.style.pointerEvents='none';modal.style.alignItems='flex-start';modal.style.paddingTop='20px';const sleep=ms=>new Promise(r=>setTimeout(r,ms));const waitUrl=async(has,max=3500)=>{const s=Date.now();while(Date.now()-s<max){if(location.href.includes('/photo/')===has)return;await sleep(15);}};let hrefs=[];cbs.forEach(cb=>{let a=cb.parentElement.querySelector('a');if(a&&a.getAttribute('href'))hrefs.push(a.getAttribute('href'));});let clr=document.querySelector('[aria-label="Clear selection"]');if(clr){clr.click();}else{cbs.forEach(cb=>cb.click());}const s0=Date.now();while(Date.now()-s0<1500){if(!document.querySelector('[role="checkbox"][aria-checked="true"]'))break;await sleep(20);}await sleep(turbo?100:300);for(let i=0;i<hrefs.length;i++){status.textContent=`⚡ Rotating ${i+1} of ${hrefs.length}...`;let link=null;for(let w=0;w<40;w++){link=document.querySelector(`a[href="${hrefs[i]}"]`);if(link&&link.isConnected)break;await sleep(25);}if(!link)continue;const rect=link.getBoundingClientRect();if(rect.top<0||rect.bottom>window.innerHeight){link.scrollIntoView({block:'center'});await sleep(turbo?60:150);}link.click();await waitUrl(true);await sleep(turbo?180:450);for(let r=0;r<times;r++){document.body.dispatchEvent(new KeyboardEvent('keydown',{key:'R',code:'KeyR',keyCode:82,which:82,shiftKey:true,bubbles:true}));await sleep(turbo?45:200);}await sleep(turbo?260:600);let bks=Array.from(document.querySelectorAll('[aria-label="Back"], [aria-label="Close"]'));let vis=bks.find(b=>b.offsetParent!==null);if(vis){vis.click();}else{document.body.dispatchEvent(new KeyboardEvent('keydown',{key:'Escape',code:'Escape',keyCode:27,which:27,bubbles:true}));}await waitUrl(false);await sleep(turbo?80:300);}status.style.background='#188038';status.textContent=`✓ Done! Rotated ${hrefs.length} photos.`;await sleep(2000);modal.remove();}})();
-```
-
-</details>
-
----
-
-
-## 5. SigStick Sticker Pack Downloader (Bookmarklet)
-
-Automatically detects, expands, and downloads an entire sticker pack from **SigStick (`sigstick.com/pack/...`)** in high-resolution, lossless **`.webp`** format packed into a single `.zip` file (excluding site icons and button badges).
-
-#### How to Use:
-1. Open the script Gist link below and copy the raw bookmarklet code (`Ctrl + A` -> `Ctrl + C`).
-2. Right-click your browser's **Bookmarks Bar** -> **Add Page / Add Bookmark**.
-3. Set the **Name** to `SigStick DL` and paste the code into the **URL** field.
-4. Browse packs at https://www.sigstick.com/, open any sticker pack (`https://www.sigstick.com/pack/...`), and click the **SigStick DL** bookmark. The `.zip` will download automatically.
-
-#### Script (`SigPack(Stickers)_Downloader.js`):
-- **Gist Link:** https://gist.github.com/rShogun26/2dbcd3f0d39e4cc65bd890b8b2ce8173
-
----
-
-## 6. Course Helper — iGOT Karmayogi (Bookmarklet)
-
-Automates course progression and provides optional AI-assisted assessment features on iGOT Karmayogi.
-
-#### How to Use:
-1. Open the script Gist link below.
-2. Click **Raw**, then press `Ctrl + A` -> `Ctrl + C` to copy the entire code.
-3. On the iGOT Karmayogi course page, press `F12` or `Ctrl + Shift + I` and switch to the **Console** tab.
-4. Paste the script and hit Enter.
-5. *(Optional — API/AI Features)*: Follow the in-tool prompts to configure your API key for assessment automation.
-
-#### Script (`iGOTKarmayogi(CourseHelper).js`):
-- **Gist Link:** https://gist.github.com/rShogun26/b21e3a3460b531a04e058b3362865c48
-
----
-
-## 7. Discord Asset Management & Automation Suite
+## 2. Discord Asset Management & Automation Suite
 
 A clean collection of browser console scripts and bookmarklets to extract, refresh, manage, and batch-clean Discord custom emojis, favorite GIFs/WebPs, and GitHub-hosted GIF links.
 
-> **Quick Note on Permanent GIFs:** Files uploaded directly to a Discord channel use signed `cdn.discordapp.com` links (`ex=` / `is=` / `hm=`) that expire after ~24 hours and break if the message/server is deleted. For permanent links, store your `.gif` / `.webp` files in a **Public GitHub repository** and extract their raw URLs with **Tool 6**.
+> **Quick Note on Permanent GIFs:** Files uploaded directly to a Discord channel use signed `cdn.discordapp.com` links (`ex=` / `is=` / `hm=`) that expire after ~24 hours and break if the message/server is deleted. For permanent links, store your `.gif` / `.webp` files in a **Public GitHub repository** and extract their raw URLs with **Tool 7**.
 
 ---
 
-### Tool 1: Discord Favorite GIFs to JSON Exporter
+### Tool 1: Discord Voice Messages (Chrome Extension — Main & GIF Edition)
+
+Record and send native Discord voice messages directly from Discord Web, with an optional **GIF Addition** build that adds an inline GIF picker modal (plus Android GIF Bubble companion project).
+
+#### Download:
+- **[Download Discord Voice Messages — Main (.zip)](https://github.com/rShogun26/MD_Files_Storage/releases/download/extensions-latest/discord-voice-messages-main.zip)** *(instant download from `extensions/discord-voice-messages-main`)*
+- **[Download Discord Voice Messages — With GIF Addition (.zip)](https://github.com/rShogun26/MD_Files_Storage/releases/download/extensions-latest/discord-voice-messages-with-gif-addition.zip)** *(instant download from `extensions/discord-voice-messages-with-gif-addition`)*
+
+#### How to Install & Use:
+1. Click either download link above and unzip the `.zip` file.
+2. Open `chrome://extensions` in Chrome and turn **Developer mode** ON (top-right).
+3. Click **Load unpacked** and select the unzipped extension folder.
+4. Open [Discord Web](https://discord.com/app) and use the voice message / GIF buttons added directly inside the chat bar.
+
+---
+
+### Tool 2: Discord Favorite GIFs to JSON Exporter
 
 Extracts and exports your Discord Favorite GIFs into a clean, standalone JSON file containing only high-resolution `src` URLs. Automatically parses Discord's internal cache / React Fiber / Settings Protobuf, auto-refreshes expiring CDN attachment links via Discord's API, and upgrades compressed `.mp4` previews (Tenor, Giphy, Imgur) to full-quality `.gif` links.
 
@@ -669,7 +595,7 @@ Extracts and exports your Discord Favorite GIFs into a clean, standalone JSON fi
 
 ---
 
-### Tool 2: Server Emoji CDN Extractor & Exporter
+### Tool 3: Server Emoji CDN Extractor & Exporter
 
 Extracts all custom emojis from a server's emoji management screen, sets their resolution to a standard size (`256px`), preserves GIF animations, logs the URLs, copies them to your clipboard, and automatically downloads `emojis.json`.
 
@@ -755,7 +681,7 @@ Extracts all custom emojis from a server's emoji management screen, sets their r
 
 ---
 
-### Tool 3: Server Emoji Bulk Deletion Tool
+### Tool 4: Server Emoji Bulk Deletion Tool
 
 Quickly purges all custom emojis from a server you own or manage. Extracts the authentication token from Discord's internal webpack chunk to issue direct REST `DELETE` API requests with automatic rate-limit handling (`HTTP 429`), falling back to simulated UI button clicks if necessary.
 
@@ -905,7 +831,7 @@ Quickly purges all custom emojis from a server you own or manage. Extracts the a
 
 ---
 
-### Tool 4: Discord Favorite GIFs Batch Deleter (Console Script)
+### Tool 5: Discord Favorite GIFs Batch Deleter (Console Script)
 
 Permanently clears **all** saved/favorite GIFs from your Discord account in a single settings sync (`FrecencyUserSettings`). Safe against Discord's minified builds and wildcard i18n proxies.
 
@@ -1080,7 +1006,7 @@ Permanently clears **all** saved/favorite GIFs from your Discord account in a si
 
 ---
 
-### Tool 5: Discord Favorite GIFs Batch Deleter (1-Click Bookmarklet)
+### Tool 6: Discord Favorite GIFs Batch Deleter (1-Click Bookmarklet)
 
 The zero-console bookmarklet version of **Tool 4**. Permanently clears **all** saved/favorite GIFs on your Discord account with a confirmation prompt before deleting.
 
@@ -1101,7 +1027,7 @@ javascript:(async()=>{if(!confirm("Delete ALL favorite GIFs on Discord? This can
 
 ---
 
-### Tool 6: GitHub API Raw GIF Link Grabber
+### Tool 7: GitHub API Raw GIF Link Grabber
 
 Extracts permanent, non-expiring `raw.githubusercontent.com` URLs for all `.gif`, `.webp`, `.mp4`, and `.webm` files hosted in a **Public GitHub repository** and copies them as a sorted JSON array to your clipboard. *(Tip: keep folder/file names simple with letters, numbers, `-`, and `_`, avoiding `&`, `(`, `)`, `,`, or `#`.)*
 
@@ -1148,3 +1074,93 @@ Extracts permanent, non-expiring `raw.githubusercontent.com` URLs for all `.gif`
 </details>
 
 ---
+
+---
+
+## 3. Google Classroom — Single Class Files Downloader (Chrome Extension)
+
+Scans a Google Classroom **Classwork** and **Stream** page, expands collapsed posts, groups all attached PDFs, Docs, Slides, and Sheets by **Category**, **Topic**, or **File Type**, and downloads your selected files as a folder-grouped **`.zip`** (with zero CORS errors) or via fast direct download.
+
+#### Download:
+- **[Download Classroom Downloader Extension (.zip)](https://github.com/rShogun26/MD_Files_Storage/releases/download/extensions-latest/classroom-downloader-extension.zip)** *(instant download from `extensions/classroom-downloader-extension`)*
+
+#### How to Install & Use:
+1. Click the download link above and unzip `classroom-downloader-extension.zip`.
+2. Open `chrome://extensions` in Chrome and turn **Developer mode** ON (top-right).
+3. Click **Load unpacked** and select the unzipped `classroom-downloader-extension` folder.
+4. Pin **Classroom Downloader (ZIP)** to your toolbar, open any course on `classroom.google.com`, and click the green Classroom icon.
+5. Pick your grouping (**Category** / **Topic** / **File Type**) and select files, then click the top-right **ZIP** icon for a folder-grouped `.zip` or **Download Selected** for direct downloads.
+
+---
+
+## 4. Video & Audio Changer (Media Booster Bookmarklet)
+
+Adds a floating HUD on any webpage to adjust video/audio playback speed (`0.1x`–`16x`) and boost volume up to `1000%` using the Web Audio API (including Shadow DOM & same-origin iframes).
+
+#### How to Use:
+1. Right-click your browser's **Bookmarks Bar** -> **Add Page / Add Bookmark**.
+2. Set the **Name** to `Media Booster` and paste the bookmarklet code below into the **URL** field.
+3. Click the bookmark on any page with video or audio. Type commands like `2` (speed), `1.5 200` (speed + volume %), `v3` (300% volume), or `r` (reset).
+
+#### Bookmarklet (`script.js`):
+<details>
+<summary>Click to expand bookmarklet</summary>
+
+```javascript
+javascript:(()=>{try{const%20s=window.__mediaBooster=window.__mediaBooster||{ctx:null,gain:null,hooked:new%20WeakSet(),speed:1,volume:1,observing:false,host:null,syncUI:null};const%20g=(k,d)=>{try{const%20v=parseFloat(localStorage.getItem(k));return%20isNaN(v)?d:v}catch{return%20d}};const%20p=(k,v)=%3E{try{localStorage.setItem(k,String(v))}catch{}};if(!s.init){s.speed=g(%27boostPlaybackSpeed%27,1);s.volume=g(%27boostVolume%27,1);s.init=true}const%20ens=()=%3E{if(!s.ctx&&s.volume%3E1){const%20C=window.AudioContext||window.webkitAudioContext;if(C){s.ctx=new%20C();s.gain=s.ctx.createGain();s.gain.connect(s.ctx.destination)}}if(s.ctx){if(s.ctx.state===%27suspended%27)s.ctx.resume().catch(()=%3E{});if(s.gain)s.gain.gain.value=s.volume}};const%20ok=el=%3E{const%20u=el.currentSrc||el.src;if(!u||u.startsWith(%27blob:%27)||u.startsWith(%27data:%27))return%20true;try{return%20new%20URL(u,location.href).origin===location.origin||Boolean(el.crossOrigin)}catch{return%20false}};const%20app=el=%3E{if(!el||(el.tagName!==%27VIDEO%27&&el.tagName!==%27AUDIO%27))return;if(s.speed%3E0&&Math.abs(el.playbackRate-s.speed)%3E0.01){try{el.playbackRate=s.speed}catch{}}ens();if(s.hooked.has(el)){el.volume=1}else%20if(s.volume%3E1&&s.ctx&&s.gain&&ok(el)){try{const%20src=s.ctx.createMediaElementSource(el);src.connect(s.gain);s.hooked.add(el);el.volume=1}catch{el.volume=Math.min(1,Math.max(0,s.volume))}}else{el.volume=Math.min(1,Math.max(0,s.volume))}};const%20scan=(r=document)=%3E{if(!r)return;r.querySelectorAll(%27video,audio%27).forEach(app);r.querySelectorAll(%27*%27).forEach(el=%3E{if(el.shadowRoot&&el!==s.host)scan(el.shadowRoot);if(el.tagName===%27IFRAME%27){try{if(el.contentDocument)scan(el.contentDocument)}catch{}}})};const%20upd=(sp,vl,txt=true)=%3E{if(sp!==null&&!isNaN(sp)){s.speed=Math.min(16,Math.max(0.0625,Math.round(sp*100)/100));p(%27boostPlaybackSpeed%27,s.speed)}if(vl!==null&&!isNaN(vl)){s.volume=Math.min(10,Math.max(0,Math.round(vl*100)/100));p(%27boostVolume%27,s.volume)}ens();scan();if(s.syncUI)s.syncUI(txt)};const%20parse=raw=%3E{const%20str=raw.trim().toLowerCase();if(!str)return;if(str===%27r%27||str===%27reset%27){upd(1,1,false);return}const%20nv=v=%3Ev%3E10?v/100:v;if(/^[v,/]/.test(str)||(str.endsWith(%27%%27)&&!/\s/.test(str))){const%20v=parseFloat(str.replace(/^[v,/]|%/g,%27%27));if(!isNaN(v)&&v%3E=0)upd(null,nv(v),false);return}const%20pts=str.split(/[\s,\/]+/).filter(Boolean);if(pts.length===1){const%20sp=parseFloat(pts[0]);if(!isNaN(sp)&&sp%3E=0.1&&sp%3C=16)upd(sp,null,false)}else%20if(pts.length%3E=2){const%20sp=parseFloat(pts[0]),vr=parseFloat(pts[1].replace(/%/,%27%27));upd(!isNaN(sp)&&sp%3E=0.1&&sp%3C=16?sp:null,!isNaN(vr)&&vr%3E=0?(pts[1].endsWith(%27%%27)?vr/100:nv(vr)):null,false)}};if(!s.observing){s.observing=true;const%20fn=e=%3E{const%20t=e.composedPath?e.composedPath()[0]:e.target;if(t&&(t.tagName===%27VIDEO%27||t.tagName===%27AUDIO%27))app(t)};[%27play%27,%27loadedmetadata%27,%27ratechange%27].forEach(ev=%3Ewindow.addEventListener(ev,fn,true));[%27click%27,%27keydown%27,%27touchstart%27].forEach(ev=%3Ewindow.addEventListener(ev,()=%3E{if(s.ctx&&s.ctx.state===%27suspended%27)s.ctx.resume().catch(()=%3E{})},{capture:true,passive:true}));const%20obs=new%20MutationObserver(ms=%3E{for(const%20m%20of%20ms)for(const%20n%20of%20m.addedNodes)if(n.nodeType===1&&n!==s.host){if(n.tagName===%27VIDEO%27||n.tagName===%27AUDIO%27)app(n);else%20if(n.querySelectorAll){n.querySelectorAll(%27video,audio%27).forEach(app);if(n.shadowRoot)scan(n.shadowRoot)}}});if(document.documentElement)obs.observe(document.documentElement,{childList:true,subtree:true})}ens();scan();if(s.host&&s.host.isConnected){s.host.remove();s.host=null;return}const%20h=(t,a={},...c)=%3E{const%20e=document.createElement(t);for(const[k,v]of%20Object.entries(a)){if(k===%27className%27)e.className=v;else%20if(k.startsWith(%27on%27)&&typeof%20v===%27function%27)e.addEventListener(k.slice(2).toLowerCase(),v);else%20e.setAttribute(k,v)}for(const%20x%20of%20c)if(x!=null)e.appendChild(typeof%20x===%27string%27?document.createTextNode(x):x);return%20e};const%20host=h(%27div%27,{id:%27__media_booster_hud%27});s.host=host;const%20sh=host.attachShadow({mode:%27open%27});const%20st=h(%27style%27,{},%27:host{all:initial;position:fixed;top:18px;right:18px;z-index:2147483647;font-family:system-ui,-apple-system,sans-serif}.card{width:300px;background:rgba(16,16,22,.95);backdrop-filter:blur(12px);color:#f3f4f6;border:1px%20solid%20rgba(255,255,255,.14);border-radius:12px;padding:14px;box-shadow:0%2012px%2032px%20rgba(0,0,0,.55)}.hdr{display:flex;justify-content:space-between;align-items:center;margin-bottom:10px}.title{font-weight:700;font-size:13px;color:#fff}.badges{display:flex;gap:6px;align-items:center}.badge{background:rgba(99,102,241,.22);color:#a5b4fc;border:1px%20solid%20rgba(99,102,241,.4);padding:2px%207px;border-radius:6px;font-size:12px;font-weight:700}.close{background:none;border:none;color:#9ca3af;cursor:pointer;font-size:15px;padding:0%204px}.close:hover{color:#fff}.cmd{width:100%;box-sizing:border-box;background:rgba(0,0,0,.45);border:1.5px%20solid%20rgba(99,102,241,.7);color:#fff;border-radius:8px;padding:8px%2010px;font-size:15px;font-weight:600;outline:none;margin-bottom:8px}.cmd:focus{border-color:#818cf8;box-shadow:0%200%200%203px%20rgba(99,102,241,.25)}.hint{font-size:11px;color:#9ca3af;margin-bottom:10px;display:flex;justify-content:space-between}.row{display:flex;align-items:center;justify-content:space-between;gap:4px;margin-top:6px}.lbl{font-size:11px;color:#9ca3af;font-weight:600;width:42px}.pills{display:flex;gap:4px;flex:1;justify-content:flex-end}.pill{background:rgba(255,255,255,.08);border:1px%20solid%20rgba(255,255,255,.1);color:#d1d5db;border-radius:6px;padding:4px%207px;font-size:11px;font-weight:600;cursor:pointer}.pill:hover{background:rgba(255,255,255,.16);color:#fff}.pill.active{background:#4f46e5;border-color:#6366f1;color:#fff}%27);const%20sb=h('span',{className:'badge'}),vb=h('span',{className:'badge'}),cls=()=%3E{if(s.host){s.host.remove();s.host=null}};const%20inp=h('input',{className:'cmd',type:'text',placeholder:'e.g.%202%20or%201.5%20200%20or%20v3%20or%20r',onInput:e=%3Eparse(e.target.value)});inp.addEventListener('keydown',e=%3E{e.stopPropagation();if(e.key==='Enter'||e.key==='Escape'){e.preventDefault();cls()}else%20if(e.key==='ArrowUp'||e.key==='ArrowDown'){e.preventDefault();const%20d=e.key==='ArrowUp'?1:-1;if(e.shiftKey)upd(null,s.volume+d*.25,true);else%20upd(s.speed+d*.25,null,true)}});['keyup','keypress'].forEach(ev=%3Einp.addEventListener(ev,e=%3Ee.stopPropagation()));const%20sps=[1,1.25,1.5,2,3],vps=[1,1.5,2,3,4];const%20sBtns=sps.map(x=%3Eh('button',{className:'pill',onClick:()=%3E{upd(x,null,true);inp.focus()}},%60${x}x%60));const%20vBtns=vps.map(x=%3Eh('button',{className:'pill',onClick:()=%3E{upd(null,x,true);inp.focus()}},%60${x*100}%%60));s.syncUI=txt=%3E{sb.textContent=%60%E2%9A%A1%20${s.speed}x%60;vb.textContent=%60%F0%9F%94%8A%20${Math.round(s.volume*100)}%%60;if(txt)inp.value=%60${s.speed}%20${Math.round(s.volume*100)}%%60;sBtns.forEach((b,i)=%3Eb.classList.toggle('active',Math.abs(s.speed-sps[i])%3C.01));vBtns.forEach((b,i)=%3Eb.classList.toggle('active',Math.abs(s.volume-vps[i])%3C.01))};const%20card=h('div',{className:'card'},h('div',{className:'hdr'},h('div',{className:'title'},'Media%20Booster'),h('div',{className:'badges'},sb,vb,h('button',{className:'close',onClick:cls},'%E2%9C%95'))),inp,h('div',{className:'hint'},h('span',{},'Type%20%222%22,%20%221.5%20200%22,%20%22v3%22,%20%22r%22'),h('span',{},'%E2%86%91%E2%86%93%20Spd%20%E2%80%A2%20%E2%87%A7%E2%86%91%E2%86%93%20Vol')),h('div',{className:'row'},h('span',{className:'lbl'},'Speed'),h('div',{className:'pills'},...sBtns)),h('div',{className:'row'},h('span',{className:'lbl'},'Volume'),h('div',{className:'pills'},...vBtns)));sh.append(st,card);(document.body||document.documentElement).appendChild(host);s.syncUI(true);inp.focus();inp.select()}catch(e){alert('Media%20Booster%20Error:%20'+e.message)}})();
+```
+
+</details>
+
+---
+
+## 5. Google Photos — Batch Rotate Selected Photos (Bookmarklet)
+
+Batch-rotates multiple selected photos in Google Photos (`90° Left`, `90° Right`, or `180°`) automatically with an optional Turbo Speed toggle.
+
+#### How to Use:
+1. Right-click your browser's **Bookmarks Bar** -> **Add Page / Add Bookmark**.
+2. Set the **Name** to `Rotate Photos` and paste the bookmarklet code below into the **URL** field.
+3. Open [Google Photos](https://photos.google.com), select the photos you want to rotate, and click the bookmark.
+
+#### Bookmarklet (`script.js`):
+<details>
+<summary>Click to expand bookmarklet</summary>
+
+```javascript
+javascript:(function(){const cbs=Array.from(document.querySelectorAll('[role="checkbox"][aria-checked="true"]'));if(!cbs.length){alert("Please select at least one photo first!");return;}const ex=document.getElementById('gp-rot-modal');if(ex)ex.remove();const el=(t,c,x)=>{const e=document.createElement(t);if(c)e.style.cssText=c;if(x)e.textContent=x;return e;};const modal=el('div','position:fixed;top:0;left:0;width:100%;height:100%;background:rgba(0,0,0,0.6);z-index:999999;display:flex;align-items:center;justify-content:center;font-family:Google Sans,Roboto,Arial,sans-serif;');modal.id='gp-rot-modal';const box=el('div','background:#fff;padding:24px;border-radius:12px;box-shadow:0 8px 24px rgba(0,0,0,0.3);text-align:center;min-width:300px;');const title=el('h3','margin:0 0 8px;color:#202124;font-size:18px;',`Batch Rotate (${cbs.length} photos)`);const sub=el('p','margin:0 0 14px;color:#5f6368;font-size:14px;','Choose rotation direction:');const lbl=el('label','display:flex;align-items:center;justify-content:center;gap:8px;margin-bottom:16px;font-size:14px;color:#202124;cursor:pointer;background:#f1f3f4;padding:8px;border-radius:6px;font-weight:500;');const chk=document.createElement('input');chk.type='checkbox';chk.checked=true;chk.style.cursor='pointer';lbl.append(chk,document.createTextNode('⚡ Turbo Speed (Fastest)'));const btnWrap=el('div','display:flex;flex-direction:column;gap:10px;');[{l:'↺ 90° Left (Counter-Clockwise)',t:1},{l:'↻ 90° Right (Clockwise)',t:3},{l:'⇅ 180° (Upside Down)',t:2}].forEach(o=>{const b=el('button','padding:12px;border:none;border-radius:8px;background:#1a73e8;color:#fff;font-size:15px;font-weight:500;cursor:pointer;',o.l);b.onclick=()=>run(o.t,chk.checked);btnWrap.appendChild(b);});const cancel=el('button','padding:10px;border:1px solid #dadce0;border-radius:8px;background:#fff;color:#5f6368;font-size:14px;cursor:pointer;margin-top:4px;','Cancel');cancel.onclick=()=>modal.remove();btnWrap.appendChild(cancel);box.append(title,sub,lbl,btnWrap);modal.appendChild(box);document.body.appendChild(modal);async function run(times,turbo){const status=el('div','background:#202124;color:#fff;padding:12px 24px;border-radius:30px;font-size:15px;box-shadow:0 4px 12px rgba(0,0,0,0.4);','Preparing...');modal.replaceChildren(status);modal.style.background='transparent';modal.style.pointerEvents='none';modal.style.alignItems='flex-start';modal.style.paddingTop='20px';const sleep=ms=>new Promise(r=>setTimeout(r,ms));const waitUrl=async(has,max=3500)=>{const s=Date.now();while(Date.now()-s<max){if(location.href.includes('/photo/')===has)return;await sleep(15);}};let hrefs=[];cbs.forEach(cb=>{let a=cb.parentElement.querySelector('a');if(a&&a.getAttribute('href'))hrefs.push(a.getAttribute('href'));});let clr=document.querySelector('[aria-label="Clear selection"]');if(clr){clr.click();}else{cbs.forEach(cb=>cb.click());}const s0=Date.now();while(Date.now()-s0<1500){if(!document.querySelector('[role="checkbox"][aria-checked="true"]'))break;await sleep(20);}await sleep(turbo?100:300);for(let i=0;i<hrefs.length;i++){status.textContent=`⚡ Rotating ${i+1} of ${hrefs.length}...`;let link=null;for(let w=0;w<40;w++){link=document.querySelector(`a[href="${hrefs[i]}"]`);if(link&&link.isConnected)break;await sleep(25);}if(!link)continue;const rect=link.getBoundingClientRect();if(rect.top<0||rect.bottom>window.innerHeight){link.scrollIntoView({block:'center'});await sleep(turbo?60:150);}link.click();await waitUrl(true);await sleep(turbo?180:450);for(let r=0;r<times;r++){document.body.dispatchEvent(new KeyboardEvent('keydown',{key:'R',code:'KeyR',keyCode:82,which:82,shiftKey:true,bubbles:true}));await sleep(turbo?45:200);}await sleep(turbo?260:600);let bks=Array.from(document.querySelectorAll('[aria-label="Back"], [aria-label="Close"]'));let vis=bks.find(b=>b.offsetParent!==null);if(vis){vis.click();}else{document.body.dispatchEvent(new KeyboardEvent('keydown',{key:'Escape',code:'Escape',keyCode:27,which:27,bubbles:true}));}await waitUrl(false);await sleep(turbo?80:300);}status.style.background='#188038';status.textContent=`✓ Done! Rotated ${hrefs.length} photos.`;await sleep(2000);modal.remove();}})();
+```
+
+</details>
+
+---
+
+
+## 6. SigStick Sticker Pack Downloader (Bookmarklet)
+
+Automatically detects, expands, and downloads an entire sticker pack from **SigStick (`sigstick.com/pack/...`)** in high-resolution, lossless **`.webp`** format packed into a single `.zip` file (excluding site icons and button badges).
+
+#### How to Use:
+1. Open the script Gist link below and copy the raw bookmarklet code (`Ctrl + A` -> `Ctrl + C`).
+2. Right-click your browser's **Bookmarks Bar** -> **Add Page / Add Bookmark**.
+3. Set the **Name** to `SigStick DL` and paste the code into the **URL** field.
+4. Browse packs at https://www.sigstick.com/, open any sticker pack (`https://www.sigstick.com/pack/...`), and click the **SigStick DL** bookmark. The `.zip` will download automatically.
+
+#### Script (`SigPack(Stickers)_Downloader.js`):
+- **Gist Link:** https://gist.github.com/rShogun26/2dbcd3f0d39e4cc65bd890b8b2ce8173
+
+---
+
+## 7. Course Helper — iGOT Karmayogi (Bookmarklet)
+
+Automates course progression and provides optional AI-assisted assessment features on iGOT Karmayogi.
+
+#### How to Use:
+1. Open the script Gist link below.
+2. Click **Raw**, then press `Ctrl + A` -> `Ctrl + C` to copy the entire code.
+3. On the iGOT Karmayogi course page, press `F12` or `Ctrl + Shift + I` and switch to the **Console** tab.
+4. Paste the script and hit Enter.
+5. *(Optional — API/AI Features)*: Follow the in-tool prompts to configure your API key for assessment automation.
+
+#### Script (`iGOTKarmayogi(CourseHelper).js`):
+- **Gist Link:** https://gist.github.com/rShogun26/b21e3a3460b531a04e058b3362865c48
