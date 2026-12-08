@@ -30,6 +30,7 @@ Record and send native Discord voice messages directly from Discord Web, with an
 #### Download:
 - **[Download Discord Voice Messages — Main (.zip)](https://github.com/rShogun26/MD_Files_Storage/releases/download/extensions-latest/discord-voice-messages-main.zip)** *(instant download from `extensions/discord-voice-messages-main`)*
 - **[Download Discord Voice Messages — With GIF Addition (.zip)](https://github.com/rShogun26/MD_Files_Storage/releases/download/extensions-latest/discord-voice-messages-with-gif-addition.zip)** *(instant download from `extensions/discord-voice-messages-with-gif-addition`)*
+- **[Download Android GIF Bubble Companion (.apk)](https://github.com/rShogun26/MD_Files_Storage/releases/download/extensions-latest/gif-bubble-picker.apk)** *(1-click APK built from `android-gif-bubble`)*
 
 #### How to Install & Use:
 1. Click either download link above and unzip the `.zip` file.
