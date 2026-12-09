@@ -1,7 +1,10 @@
 package com.dvm.gifbubble;
 
 import android.app.Activity;
+import android.content.ComponentName;
 import android.content.Intent;
+import android.content.pm.PackageManager;
+import android.content.pm.ResolveInfo;
 import android.graphics.Color;
 import android.graphics.Typeface;
 import android.graphics.drawable.GradientDrawable;
@@ -55,6 +58,19 @@ public class MainActivity extends Activity {
 
     private int dp(int v) {
         return Math.round(v * getResources().getDisplayMetrics().density);
+    }
+
+    private Intent createSystemIntent(String action, Uri data, String category, String type) {
+        Intent intent = new Intent();
+        intent.setAction(action);
+        if (data != null) intent.setData(data);
+        if (category != null) intent.addCategory(category);
+        if (type != null) intent.setType(type);
+        ResolveInfo ri = getPackageManager().resolveActivity(intent, PackageManager.MATCH_DEFAULT_ONLY);
+        if (ri != null && ri.activityInfo != null) {
+            intent.setComponent(new ComponentName(ri.activityInfo.packageName, ri.activityInfo.name));
+        }
+        return intent;
     }
 
     private GradientDrawable roundedBg(String hex, int radiusDp) {
@@ -129,8 +145,8 @@ public class MainActivity extends Activity {
 
         Button grantBtn = makeButton("Grant 'Display over other apps'", "#383A40");
         grantBtn.setOnClickListener(v -> {
-            Intent i = new Intent(Settings.ACTION_MANAGE_OVERLAY_PERMISSION,
-                    Uri.parse("package:" + getPackageName()));
+            Intent i = createSystemIntent(Settings.ACTION_MANAGE_OVERLAY_PERMISSION,
+                    Uri.parse("package:" + getPackageName()), null, null);
             startActivityForResult(i, REQ_OVERLAY_PERM);
         });
         c1.addView(grantBtn);
@@ -151,7 +167,7 @@ public class MainActivity extends Activity {
         cAuto.addView(autoDesc);
 
         Button autoBtn = makeButton("Enable 'GIF Bubble 1-Tap Auto-Send'", "#383A40");
-        autoBtn.setOnClickListener(v -> startActivity(new Intent(Settings.ACTION_ACCESSIBILITY_SETTINGS)));
+        autoBtn.setOnClickListener(v -> startActivity(createSystemIntent(Settings.ACTION_ACCESSIBILITY_SETTINGS, null, null, null)));
         cAuto.addView(autoBtn);
 
         if (Build.VERSION.SDK_INT >= 33) {
@@ -160,8 +176,8 @@ public class MainActivity extends Activity {
             restrictBtn.setPadding(dp(12), 0, dp(12), 0);
             restrictBtn.setOnClickListener(v -> {
                 Toast.makeText(this, "Tap ⋮ (top-right) -> Allow restricted settings", Toast.LENGTH_LONG).show();
-                Intent i = new Intent(Settings.ACTION_APPLICATION_DETAILS_SETTINGS,
-                        Uri.parse("package:" + getPackageName()));
+                Intent i = createSystemIntent(Settings.ACTION_APPLICATION_DETAILS_SETTINGS,
+                        Uri.parse("package:" + getPackageName()), null, null);
                 startActivity(i);
             });
             cAuto.addView(restrictBtn);
@@ -178,9 +194,7 @@ public class MainActivity extends Activity {
 
         Button importBtn = makeButton("Import JSON File (imageclipboard-vault)", "#5865F2");
         importBtn.setOnClickListener(v -> {
-            Intent i = new Intent(Intent.ACTION_OPEN_DOCUMENT);
-            i.addCategory(Intent.CATEGORY_OPENABLE);
-            i.setType("*/*");
+            Intent i = createSystemIntent(Intent.ACTION_OPEN_DOCUMENT, null, Intent.CATEGORY_OPENABLE, "*/*");
             startActivityForResult(i, REQ_IMPORT_JSON);
         });
         c2.addView(importBtn);
@@ -301,7 +315,7 @@ public class MainActivity extends Activity {
         permStatus.setTextColor(Color.parseColor(canDraw ? "#23A55A" : "#F0B232"));
 
         boolean autoOn = DiscordAutoSendService.isConnected();
-        autoSendStatus.setText(autoOn ? "Status: Enabled (1-tap instant send)" : "Status: Off (copies URL to clipboard)");
+        autoSendStatus.setText(autoOn ? "Status: Enabled (1-tap instant send)" : "Status: Off (shares URL to Discord)");
         autoSendStatus.setTextColor(Color.parseColor(autoOn ? "#23A55A" : "#949BA4"));
 
         String json = PackStorage.loadJson(this);
@@ -348,8 +362,8 @@ public class MainActivity extends Activity {
         }
         if (!Settings.canDrawOverlays(this)) {
             Toast.makeText(this, "Please grant 'Display over other apps' first", Toast.LENGTH_LONG).show();
-            Intent i = new Intent(Settings.ACTION_MANAGE_OVERLAY_PERMISSION,
-                    Uri.parse("package:" + getPackageName()));
+            Intent i = createSystemIntent(Settings.ACTION_MANAGE_OVERLAY_PERMISSION,
+                    Uri.parse("package:" + getPackageName()), null, null);
             startActivityForResult(i, REQ_OVERLAY_PERM);
             return;
         }

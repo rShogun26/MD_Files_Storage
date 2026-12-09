@@ -2,6 +2,7 @@ package com.dvm.gifbubble;
 
 import android.content.Context;
 import android.content.SharedPreferences;
+import android.net.Uri;
 
 import org.json.JSONObject;
 
@@ -168,11 +169,13 @@ public final class PackStorage {
         if (!input.contains("://") && isHexId(input)) {
             return input;
         }
-        if (input.startsWith("https://gist.github.com/") || input.startsWith("http://gist.github.com/")) {
-            String path = input.split("[?#]")[0];
+        Uri uri = Uri.parse(input);
+        if ("gist.github.com".equalsIgnoreCase(uri.getHost())) {
+            String path = uri.getPath();
+            if (path == null) return null;
             while (path.endsWith("/")) path = path.substring(0, path.length() - 1);
             int slash = path.lastIndexOf('/');
-            if (slash > 0 && slash < path.length() - 1) {
+            if (slash >= 0 && slash < path.length() - 1) {
                 String candidate = path.substring(slash + 1);
                 if (isHexId(candidate)) return candidate;
             }
@@ -237,13 +240,13 @@ public final class PackStorage {
             String content = fileObj.optString("content", "");
             if (truncated || content.trim().isEmpty()) {
                 String rawUrl = fileObj.optString("raw_url", "");
-                if (rawUrl.isEmpty()) throw new Exception("Gist file raw_url missing.");
+                if (!rawUrl.startsWith("https://")) throw new Exception("Gist file raw_url invalid.");
                 body = fetchHttp(rawUrl, false);
             } else {
                 body = content;
             }
         } else {
-            if (!(clean.startsWith("https://") || clean.startsWith("http://"))) {
+            if (!clean.startsWith("https://")) {
                 throw new IllegalArgumentException("Enter a valid GitHub Gist ID or https:// URL.");
             }
             body = fetchHttp(clean, false);

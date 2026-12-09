@@ -69,7 +69,9 @@ jobs:
         run: |
           gradle assembleRelease -PversionCode=${{ github.run_number }} --no-daemon
           ls -lh app/build/outputs/apk/release/app-release.apk
-          stat -c '%s bytes' app/build/outputs/apk/release/app-release.apk
+          APK_BYTES=$(stat -c '%s' app/build/outputs/apk/release/app-release.apk)
+          echo "${APK_BYTES} bytes"
+          test "$APK_BYTES" -le 40960
 
       - name: Upload APK Artifact
         uses: actions/upload-artifact@v4

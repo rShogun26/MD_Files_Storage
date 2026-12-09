@@ -463,7 +463,7 @@ public class BubbleOverlayService extends Service {
         ws.setBuiltInZoomControls(false);
         ws.setMediaPlaybackRequiresUserGesture(true);
         ws.setCacheMode(WebSettings.LOAD_NO_CACHE);
-        ws.setMixedContentMode(WebSettings.MIXED_CONTENT_ALWAYS_ALLOW);
+        ws.setMixedContentMode(WebSettings.MIXED_CONTENT_NEVER_ALLOW);
         webView.setWebViewClient(new WebViewClient() {
             @Override
             public boolean shouldOverrideUrlLoading(WebView view, android.webkit.WebResourceRequest request) {
@@ -600,8 +600,7 @@ public class BubbleOverlayService extends Service {
         public void copyGif(String url) {
             if (url == null) return;
             android.net.Uri uri = android.net.Uri.parse(url);
-            String scheme = uri.getScheme();
-            if (!("https".equals(scheme) || "http".equals(scheme))
+            if (!"https".equals(uri.getScheme())
                     || uri.getHost() == null || uri.getUserInfo() != null) return;
             mainHandler.post(() -> {
                 if (instance != BubbleOverlayService.this || webView != owner) return;
@@ -615,12 +614,22 @@ public class BubbleOverlayService extends Service {
 
         private void sendOrCopy(String url) {
             if (instance != BubbleOverlayService.this || webView != owner || DiscordAutoSendService.directSend(url)) return;
-            android.content.ClipboardManager cm =
-                    (android.content.ClipboardManager) getSystemService(CLIPBOARD_SERVICE);
-            if (cm != null) {
-                cm.setPrimaryClip(android.content.ClipData.newPlainText("gif_url", url));
+            Intent share = new Intent();
+            share.setAction(Intent.ACTION_SEND);
+            share.setType("text/plain");
+            share.putExtra(Intent.EXTRA_TEXT, url);
+            share.setPackage("com.discord");
+            android.content.pm.ResolveInfo ri = getPackageManager().resolveActivity(
+                    share, android.content.pm.PackageManager.MATCH_DEFAULT_ONLY);
+            if (ri != null && ri.activityInfo != null) {
+                share.setComponent(new android.content.ComponentName(
+                        ri.activityInfo.packageName, ri.activityInfo.name));
+                share.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK);
+                collapsePanel();
+                startActivity(share);
+            } else {
                 Toast.makeText(BubbleOverlayService.this,
-                        "Copied GIF URL — paste to send", Toast.LENGTH_SHORT).show();
+                        "Enable 1-Tap Auto-Send in GIF Bubble setup", Toast.LENGTH_SHORT).show();
             }
         }
 
