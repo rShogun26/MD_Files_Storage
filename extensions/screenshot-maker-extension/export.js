@@ -1045,6 +1045,124 @@ async function sharpenTileCanvas(canvas, ctx, scaleRatio, onChunkProgress = null
   }
 }
 
+function extractLumaStripFromBitmap(bitmap, srcX, srcY, srcW, srcH, sampleW = 128) {
+  const x = Math.max(0, Math.min(bitmap.width - 1, Math.round(srcX)));
+  const y = Math.max(0, Math.min(bitmap.height - 1, Math.round(srcY)));
+  const w = Math.max(1, Math.min(bitmap.width - x, Math.round(srcW)));
+  const h = Math.max(1, Math.min(bitmap.height - y, Math.round(srcH)));
+  const sw = Math.min(sampleW, Math.max(16, w));
+  const canvas = document.createElement('canvas');
+  canvas.width = sw;
+  canvas.height = h;
+  const ctx = canvas.getContext('2d', { willReadFrequently: true });
+  ctx.drawImage(bitmap, x, y, w, h, 0, 0, sw, h);
+  const rgba = ctx.getImageData(0, 0, sw, h).data;
+  canvas.width = 0;
+  canvas.height = 0;
+  const luma = new Uint8Array(sw * h);
+  for (let i = 0, j = 0; i < luma.length; i++, j += 4) {
+    luma[i] = (rgba[j] * 77 + rgba[j + 1] * 150 + rgba[j + 2] * 29) >> 8;
+  }
+  return { luma, sw, height: h };
+}
+
+function computeStripMeanVariance(strip) {
+  const { luma, sw, height } = strip;
+  let totalVar = 0;
+  let rows = 0;
+  const step = Math.max(1, Math.floor(height / 24));
+  for (let r = 0; r < height; r += step) {
+    const off = r * sw;
+    let mean = 0;
+    for (let x = 0; x < sw; x++) mean += luma[off + x];
+    mean /= sw;
+    let v = 0;
+    for (let x = 0; x < sw; x++) {
+      const d = luma[off + x] - mean;
+      v += d * d;
+    }
+    totalVar += v / sw;
+    rows++;
+  }
+  return rows > 0 ? totalVar / rows : 0;
+}
+
+function findSeamOverlapPx(prevTail, currBitmap, contentLeft, contentW, visTopPx, expectedOverlapPx, nativeDpr) {
+  if (!prevTail || prevTail.height < 12) return expectedOverlapPx;
+  if (prevTail.variance < 16) return expectedOverlapPx;
+
+  const tailH = prevTail.height;
+  const sw = prevTail.sw;
+  const expectedMatchTopY = visTopPx + expectedOverlapPx - tailH;
+  const searchRadius = Math.max(24, Math.round(96 * nativeDpr));
+  const winTop = Math.max(visTopPx, expectedMatchTopY - searchRadius);
+  const winBottom = Math.min(currBitmap.height, expectedMatchTopY + tailH + searchRadius);
+  if (winBottom - winTop < tailH) return expectedOverlapPx;
+
+  const currStrip = extractLumaStripFromBitmap(currBitmap, contentLeft, winTop, contentW, winBottom - winTop, sw);
+  if (currStrip.sw !== sw || currStrip.height < tailH) return expectedOverlapPx;
+
+  const maxLocalY = currStrip.height - tailH;
+  const prevLuma = prevTail.luma;
+  const currLuma = currStrip.luma;
+
+  const bandMad = (localY, rowStep) => {
+    let err = 0;
+    let cnt = 0;
+    for (let r = 0; r < tailH; r += rowStep) {
+      const offP = r * sw;
+      const offC = (localY + r) * sw;
+      let rowErr = 0;
+      for (let x = 0; x < sw; x++) {
+        rowErr += Math.abs(prevLuma[offP + x] - currLuma[offC + x]);
+      }
+      err += rowErr / sw;
+      cnt++;
+    }
+    return cnt > 0 ? err / cnt : Infinity;
+  };
+
+  let bestLocalY = -1;
+  let bestErr = Infinity;
+  const coarseStep = Math.max(2, Math.round(nativeDpr * 2));
+  const coarseRowStep = Math.max(2, Math.floor(tailH / 16));
+  for (let ly = 0; ly <= maxLocalY; ly += coarseStep) {
+    const e = bandMad(ly, coarseRowStep);
+    if (e < bestErr) {
+      bestErr = e;
+      bestLocalY = ly;
+    }
+  }
+  if (bestLocalY < 0) return expectedOverlapPx;
+
+  const fineStart = Math.max(0, bestLocalY - coarseStep - 2);
+  const fineEnd = Math.min(maxLocalY, bestLocalY + coarseStep + 2);
+  bestErr = Infinity;
+  for (let ly = fineStart; ly <= fineEnd; ly++) {
+    const e = bandMad(ly, 1);
+    if (e < bestErr) {
+      bestErr = e;
+      bestLocalY = ly;
+    }
+  }
+
+  const expectedLocalY = expectedMatchTopY - winTop;
+  const expectedErr = (expectedLocalY >= 0 && expectedLocalY <= maxLocalY)
+    ? bandMad(expectedLocalY, 1)
+    : Infinity;
+
+  const bestCandTopY = winTop + bestLocalY;
+  const shiftPx = Math.abs(bestCandTopY - expectedMatchTopY);
+  const accept = bestErr < 9.5 && (
+    expectedErr === Infinity ||
+    bestErr <= expectedErr - 0.35 ||
+    shiftPx <= Math.round(6 * nativeDpr)
+  );
+  if (!accept) return expectedOverlapPx;
+
+  return Math.max(0, Math.min(currBitmap.height - visTopPx, (bestCandTopY + tailH) - visTopPx));
+}
+
 async function stitchFromBackground(count, statusEl, previewImgEl, exportSectionEl, meta = null) {
   releaseStitched();
   const baseLabel = getPageModeSettings() === 'multi'
@@ -1089,6 +1207,7 @@ async function stitchFromBackground(count, statusEl, previewImgEl, exportSection
     let totalSrcHeight = 0;
     let totalPhysicalHeight = 0;
     let validSlices = 0;
+    let prevTailStrip = null;
 
     function ensureTileForY(y) {
       const tileIndex = Math.max(0, Math.floor(y / maxTileHeight));
@@ -1159,7 +1278,9 @@ async function stitchFromBackground(count, statusEl, previewImgEl, exportSection
         const isLast = i === count - 1;
         const sliceTopDocPx = Math.round(step.docYAtVisTop * nativeDpr);
         const visTopPx = Math.round(step.visTop * nativeDpr);
-        const bottomTrim = isLast ? 0 : Math.max(2, Math.round(4 * nativeDpr));
+        const plannedOverlapCss = step.plannedOverlapCss || Math.min(48, Math.max(16, Math.round((step.visHeight || 0) * 0.06)));
+        const bottomTrimCss = isLast ? 0 : Math.min(72, Math.floor(plannedOverlapCss * 0.5), Math.floor((step.visHeight || 0) * 0.1));
+        const bottomTrim = isLast ? 0 : Math.max(2, Math.round(bottomTrimCss * nativeDpr));
         const visHeightPx = Math.max(1, Math.min(bitmap.height - visTopPx, Math.round(step.visHeight * nativeDpr)) - bottomTrim);
         const maxDocPx = Math.round(step.scrollHeight * nativeDpr);
         const sliceBottomDocPx = Math.min(maxDocPx, sliceTopDocPx + visHeightPx);
@@ -1167,8 +1288,16 @@ async function stitchFromBackground(count, statusEl, previewImgEl, exportSection
         if (isFirstSlice) capturedUntilDocPx = sliceTopDocPx;
         validSlices++;
 
-        const overlapPx = Math.max(0, capturedUntilDocPx - sliceTopDocPx);
-        const newHeightPx = sliceBottomDocPx - (sliceTopDocPx + overlapPx);
+        const expectedOverlapPx = Math.max(0, capturedUntilDocPx - sliceTopDocPx);
+        const contentLeftPx = hasSidebars ? innerSrcLeftPx : srcLeftPx;
+        const contentWidthPx = hasSidebars ? innerSrcWidthPx : srcWidthPx;
+        const overlapPx = (!isFirstSlice && prevTailStrip)
+          ? findSeamOverlapPx(prevTailStrip, bitmap, contentLeftPx, contentWidthPx, visTopPx, expectedOverlapPx, nativeDpr)
+          : expectedOverlapPx;
+        const newHeightPx = Math.min(
+          Math.max(0, bitmap.height - (visTopPx + overlapPx) - bottomTrim),
+          Math.max(0, sliceBottomDocPx - (sliceTopDocPx + overlapPx))
+        );
         if (newHeightPx <= 0) continue;
 
         const dstYStart = useNativeCopy ? totalSrcHeight : Math.round(totalSrcHeight * scaleRatio);
@@ -1257,6 +1386,26 @@ async function stitchFromBackground(count, statusEl, previewImgEl, exportSection
         totalSrcHeight += newHeightPx;
         totalPhysicalHeight = dstYEnd;
         capturedUntilDocPx = sliceTopDocPx + overlapPx + newHeightPx;
+
+        if (!isLast) {
+          const tailH = Math.min(Math.round(48 * nativeDpr), sliceSrcH);
+          if (tailH >= 12) {
+            const tail = extractLumaStripFromBitmap(
+              bitmap,
+              contentLeftPx,
+              sliceSrcStartY + sliceSrcH - tailH,
+              contentWidthPx,
+              tailH,
+              128
+            );
+            tail.variance = computeStripMeanVariance(tail);
+            prevTailStrip = tail;
+          } else {
+            prevTailStrip = null;
+          }
+        } else {
+          prevTailStrip = null;
+        }
       } finally {
         bitmap.close();
       }
@@ -2111,9 +2260,19 @@ function bindExportButtons({
 
   function setBtnDisplay(btn, { iconKey, modernLabel, legacyLabel, title }) {
     if (!btn) return;
-    if (title) btn.title = title;
+    const accessibleLabel = title || modernLabel || legacyLabel || '';
+    if (accessibleLabel) {
+      btn.title = accessibleLabel;
+      btn.setAttribute('aria-label', accessibleLabel);
+    }
     const labelEl = btn.querySelector('.btn-label');
     const iconEl = btn.querySelector('.btn-icon-slot');
+    if (btn.dataset && btn.dataset.iconOnly === 'true') {
+      if (iconEl && iconKey && SVG_ICONS[iconKey]) {
+        iconEl.innerHTML = SVG_ICONS[iconKey];
+      }
+      return;
+    }
     if (labelEl) {
       labelEl.textContent = modernLabel;
       if (iconEl && iconKey && SVG_ICONS[iconKey]) {
@@ -2238,19 +2397,23 @@ function bindExportButtons({
     }
 
     btnCopy.disabled = true;
-    setBtnDisplay(btnCopy, { iconKey: 'loader', modernLabel: 'Copying...', legacyLabel: '⏳ Copying...' });
+    btnCopy.classList.remove('copied-glow');
+    setBtnDisplay(btnCopy, { iconKey: 'loader', modernLabel: 'Copying...', legacyLabel: '⏳ Copying...', title: 'Copying...' });
     const cachedBlob = getCachedExportBlob('png', 1);
     const prepared = cachedBlob ? null : buildExportStitched(stitched, activeAnnotations);
     try {
       const blob = cachedBlob || await buildFullPngBlob(prepared.target);
       if (!cachedBlob && blob) setCachedExportBlob('png', 1, blob);
       await navigator.clipboard.write([new ClipboardItem({ 'image/png': blob })]);
-      setBtnDisplay(btnCopy, { iconKey: 'check', modernLabel: 'Copied', legacyLabel: '✅ Copied to Clipboard!' });
+      btnCopy.classList.add('copied-glow');
+      setBtnDisplay(btnCopy, { iconKey: 'check', modernLabel: 'Copied', legacyLabel: '✅ Copied to Clipboard!', title: 'Copied!' });
       setTimeout(() => {
+        btnCopy.classList.remove('copied-glow');
         setBtnDisplay(btnCopy, getCopyIdleState(getPageModeSettings()));
-      }, 2000);
+      }, 1000);
     } catch (e) {
-      setBtnDisplay(btnCopy, { iconKey: 'alert', modernLabel: 'Too large', legacyLabel: '❌ Too huge for Clipboard (Use PNG/PDF)' });
+      btnCopy.classList.remove('copied-glow');
+      setBtnDisplay(btnCopy, { iconKey: 'alert', modernLabel: 'Too large', legacyLabel: '❌ Too huge for Clipboard (Use PNG/PDF)', title: 'Too large for clipboard — use Download or PDF' });
       setTimeout(() => {
         setBtnDisplay(btnCopy, getCopyIdleState(getPageModeSettings()));
       }, 3000);

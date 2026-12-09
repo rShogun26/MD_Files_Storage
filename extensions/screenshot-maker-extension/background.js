@@ -1062,6 +1062,8 @@ async function runRetinaCapture(tabId, windowId, mode = 'full', targetDpr = 1, d
               scroll-snap-type: none !important;
               scroll-snap-align: none !important;
               overflow-anchor: none !important;
+              overscroll-behavior: none !important;
+              content-visibility: visible !important;
               animation: none !important;
               transition: none !important;
               -webkit-mask-image: none !important;
@@ -1366,9 +1368,10 @@ async function runRetinaCapture(tabId, windowId, mode = 'full', targetDpr = 1, d
           for (let i = 0; i < allEls.length; i++) {
             const el = allEls[i];
             if (!el || el === sEl || el.dataset.__ssHidden === '1') continue;
-            if (containsDeep(sEl, el) || containsDeep(el, sEl)) continue;
+            if (containsDeep(el, sEl)) continue;
             if (el.closest && el.closest('[data-__ss-hidden="1"]')) continue;
 
+            const isInsideScroller = containsDeep(sEl, el);
             const r = el.getBoundingClientRect();
             if (r.width < 4 || r.height < 4 || r.height >= maxOverlayH) continue;
 
@@ -1377,6 +1380,25 @@ async function runRetinaCapture(tabId, windowId, mode = 'full', targetDpr = 1, d
             const overlapTop = Math.max(r.top, sRect.top);
             const overlapBottom = Math.min(r.bottom, sRect.bottom);
             if (overlapRight - overlapLeft < 4 || overlapBottom - overlapTop < 4) continue;
+
+            const st = window.getComputedStyle(el);
+            if (st.display === 'none' || st.visibility === 'hidden' || st.opacity === '0') continue;
+
+            // Hide pointer-events:none gradient/fade masks at the top/bottom of chat scrollers
+            // (elementsFromPoint skips pointer-events:none, which otherwise leaves faded seams).
+            const isFadeMask =
+              st.pointerEvents === 'none' &&
+              r.width >= sRect.width * 0.35 &&
+              r.height <= Math.min(220, sRect.height * 0.35) &&
+              (r.top <= sRect.top + 32 || r.bottom >= sRect.bottom - 32) &&
+              (/gradient/i.test(st.backgroundImage || '') || (st.backdropFilter && st.backdropFilter !== 'none')) &&
+              (!el.textContent || el.textContent.trim().length === 0);
+            if (isFadeMask) {
+              toHide.push(el);
+              continue;
+            }
+
+            if (isInsideScroller) continue;
 
             if ((r.left < sRect.left - 8 || r.right > sRect.right + 8) && r.height > sRect.height * 0.5) continue;
 
@@ -1388,9 +1410,6 @@ async function runRetinaCapture(tabId, windowId, mode = 'full', targetDpr = 1, d
             ) {
               continue;
             }
-
-            const st = window.getComputedStyle(el);
-            if (st.display === 'none' || st.visibility === 'hidden' || st.opacity === '0') continue;
 
             const px = Math.max(1, Math.min(curVw - 2, (overlapLeft + overlapRight) * 0.5));
             const py = Math.max(1, Math.min(curVh - 2, (overlapTop + overlapBottom) * 0.5));
@@ -1835,13 +1854,14 @@ async function runRetinaCapture(tabId, windowId, mode = 'full', targetDpr = 1, d
         break;
       }
 
+      const stepSpan = step.scrollStepHeight || step.visHeight;
+      const overlapPx = Math.min(180, Math.max(48, Math.round(stepSpan * 0.18)));
+      step.plannedOverlapCss = overlapPx;
       if (effectiveDpr > 1) {
         step.targetDpr = effectiveDpr;
       }
       rawSlices.push({ dataUrl, step });
 
-      const stepSpan = step.scrollStepHeight || step.visHeight;
-      const overlapPx = Math.min(48, Math.max(20, Math.round(stepSpan * 0.06)));
       prevActualCssY = step.actualScrollTop;
       nextTargetCssY = step.actualScrollTop + Math.max(40, stepSpan - overlapPx);
       sliceCount++;
