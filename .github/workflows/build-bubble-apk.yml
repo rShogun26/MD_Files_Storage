@@ -8,6 +8,9 @@ on:
       - '.github/workflows/build-bubble-apk.yml'
   workflow_dispatch:
 
+permissions:
+  contents: write
+
 jobs:
   build-apk:
     runs-on: ubuntu-latest
@@ -73,3 +76,14 @@ jobs:
         with:
           name: gif-bubble-picker-apk
           path: extensions/discord-voice-messages-with-gif-addition/android-gif-bubble/app/build/outputs/apk/release/app-release.apk
+
+      - name: Publish APK to extensions-latest release
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          cp app/build/outputs/apk/release/app-release.apk gif-bubble-picker.apk
+          if gh release view extensions-latest >/dev/null 2>&1; then
+            gh release upload extensions-latest gif-bubble-picker.apk --clobber
+          else
+            gh release create extensions-latest gif-bubble-picker.apk --title "Extensions (Latest)" --notes "Auto-built assets"
+          fi
