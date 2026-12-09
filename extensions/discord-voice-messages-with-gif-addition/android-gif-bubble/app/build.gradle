@@ -23,16 +23,24 @@ android {
                 keyAlias(project.findProperty('RELEASE_KEY_ALIAS') ?: System.getenv('RELEASE_KEY_ALIAS') ?: '')
                 keyPassword(project.findProperty('RELEASE_KEY_PASSWORD') ?: System.getenv('RELEASE_KEY_PASSWORD') ?: '')
             }
-            enableV1Signing true
+            enableV1Signing false
             enableV2Signing true
-            enableV3Signing true
+            enableV3Signing false
         }
+    }
+
+    dependenciesInfo {
+        includeInApk = false
+        includeInBundle = false
     }
 
     buildTypes {
         release {
             minifyEnabled true
             shrinkResources true
+            vcsInfo {
+                include = false
+            }
             proguardFiles getDefaultProguardFile('proguard-android-optimize.txt'), 'proguard-rules.pro'
             signingConfig(signingConfigs.release.storeFile != null ? signingConfigs.release : signingConfigs.debug)
         }
