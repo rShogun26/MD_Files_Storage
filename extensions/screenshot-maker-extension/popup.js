@@ -5,7 +5,22 @@ const btnFromHere = document.getElementById('btnFromHere');
 const btnVisible = document.getElementById('btnVisible');
 const btnRegion = document.getElementById('btnRegion');
 const btnStop = document.getElementById('btnStop');
+const btnStopLabel = document.getElementById('btnStopLabel');
 const statusText = document.getElementById('status');
+
+function setStatusUI(text, state = 'loading') {
+  statusText.style.display = 'block';
+  statusText.dataset.state = state;
+  statusText.innerText = text;
+}
+
+function setStopLabel(text) {
+  if (btnStopLabel) {
+    btnStopLabel.textContent = text;
+  } else {
+    btnStop.innerText = text;
+  }
+}
 const exportSection = document.getElementById('export-section');
 const previewBox = document.getElementById('preview-box');
 const previewImg = document.getElementById('preview-img');
@@ -72,15 +87,15 @@ if (savedStopBehavior && ['save', 'cancel'].includes(savedStopBehavior)) {
 stopBehaviorSelect.addEventListener('change', () => {
   localStorage.setItem('ss_stop_behavior', stopBehaviorSelect.value);
   if (btnStop.style.display !== 'none' && !btnStop.disabled) {
-    btnStop.innerText = getStopButtonLabel(activeCaptureMode, stopBehaviorSelect.value);
+    setStopLabel(getStopButtonLabel(activeCaptureMode, stopBehaviorSelect.value));
   }
 });
 
 let activeCaptureMode = 'full';
 
 function getStopButtonLabel(mode, stopBehavior) {
-  if (mode === 'visible' || mode === 'region') return '⏹ Cancel Capture';
-  return stopBehavior === 'cancel' ? '⏹ Stop & Cancel' : '⏹ Stop & Save Now';
+  if (mode === 'visible' || mode === 'region') return 'Cancel Capture';
+  return stopBehavior === 'cancel' ? 'Stop & Cancel' : 'Stop & Save Now';
 }
 
 const savedDelay = localStorage.getItem('ss_capture_delay');
@@ -122,7 +137,7 @@ function setBusy(busy) {
   btnVisible.disabled = busy;
   btnRegion.disabled = busy;
   btnStop.disabled = false;
-  btnStop.style.display = busy ? 'block' : 'none';
+  btnStop.style.display = busy ? 'inline-flex' : 'none';
 }
 
 const exportActions = bindExportButtons({
@@ -133,15 +148,13 @@ const exportActions = bindExportButtons({
   fixedFormat: 'png',
   copyButtonMode: 'dashboard',
   onMultiPageCopy: () => {
-    statusText.style.display = 'block';
-    statusText.innerText = 'Opening dashboard to scroll & copy manually...';
+    setStatusUI('Opening dashboard to copy pages...', 'loading');
     openViewerTab(lastSavedHistoryId, 'clipboard');
   },
   onPageModeChange: () => {
     const info = getStitchedInfo();
     if (info && exportSection.style.display !== 'none') {
-      statusText.style.display = 'block';
-      statusText.innerText = formatCaptureStatusText(info, info.dpr, { stoppedEarly: lastStoppedEarly });
+      setStatusUI(formatCaptureStatusText(info, info.dpr, { stoppedEarly: lastStoppedEarly, compact: true }), 'ready');
     }
   }
 });
@@ -149,16 +162,40 @@ const exportActions = bindExportButtons({
 let isStitching = false;
 
 async function handleFinishedCapture(count, meta) {
-  if (isStitching || count <= 0) return;
+  const historyId = meta && meta.historyId ? Number(meta.historyId) : null;
+  if (isStitching || (!historyId && count <= 0)) return;
   isStitching = true;
   try {
     lastStoppedEarly = Boolean(meta && meta.stoppedEarly);
-    lastSavedHistoryId = await stitchFromBackground(count, statusText, previewImg, exportSection, {
-      title: meta && meta.title,
-      url: meta && meta.url,
-      stoppedEarly: lastStoppedEarly
-    });
-    await refreshHistoryCount();
+    if (historyId && Number.isFinite(historyId)) {
+      statusText.dataset.state = 'loading';
+      const entry = await loadCaptureFromHistory(historyId, statusText, previewImg, exportSection);
+      if (entry) {
+        lastSavedHistoryId = entry.id;
+        chrome.runtime.sendMessage({ type: 'CLEAR_CAPTURE' }).catch(() => {});
+        const info = getStitchedInfo();
+        if (info) {
+          setStatusUI(formatCaptureStatusText(info, info.dpr, { stoppedEarly: lastStoppedEarly, compact: true }), 'ready');
+        }
+        await refreshHistoryCount();
+        return;
+      }
+    }
+    if (count > 0) {
+      statusText.dataset.state = 'loading';
+      lastSavedHistoryId = await stitchFromBackground(count, statusText, previewImg, exportSection, {
+        title: meta && meta.title,
+        url: meta && meta.url,
+        stoppedEarly: lastStoppedEarly
+      });
+      const info = getStitchedInfo();
+      if (info) {
+        setStatusUI(formatCaptureStatusText(info, info.dpr, { stoppedEarly: lastStoppedEarly, compact: true }), 'ready');
+      }
+      await refreshHistoryCount();
+    }
+  } catch (err) {
+    setStatusUI(`Load failed: ${err?.message || err}`, 'error');
   } finally {
     isStitching = false;
   }
@@ -166,21 +203,19 @@ async function handleFinishedCapture(count, meta) {
 
 port.onMessage.addListener(async (msg) => {
   if (msg.type === 'PROGRESS') {
-    statusText.style.display = 'block';
-    statusText.innerText = msg.text;
+    setStatusUI(msg.text, 'loading');
   } else if (msg.type === 'CAPTURE_DONE') {
     setBusy(false);
     if (msg.cancelled) {
-      statusText.style.display = 'block';
-      statusText.innerText = 'Capture cancelled.';
+      setStatusUI('Capture cancelled.', 'loading');
       return;
     }
     if (msg.error) {
-      statusText.style.display = 'block';
-      statusText.innerText = msg.error;
+      setStatusUI(msg.error, 'error');
       return;
     }
-    await handleFinishedCapture(msg.count, {
+    await handleFinishedCapture(msg.count || 0, {
+      historyId: msg.historyId || null,
       title: msg.title,
       url: msg.url,
       stoppedEarly: msg.stoppedEarly
@@ -196,18 +231,16 @@ async function syncCaptureState() {
     if (state.inProgress) {
       activeCaptureMode = state.mode || 'full';
       setBusy(true);
-      btnStop.innerText = getStopButtonLabel(activeCaptureMode, state.stopBehavior || stopBehaviorSelect.value);
+      setStopLabel(getStopButtonLabel(activeCaptureMode, state.stopBehavior || stopBehaviorSelect.value));
       exportSection.style.display = 'none';
-      statusText.style.display = 'block';
-      statusText.innerText = state.progressText || 'Capturing in background...';
+      setStatusUI(state.progressText || 'Capturing in background...', 'loading');
     } else {
       setBusy(false);
       if (state.error) {
-        statusText.style.display = 'block';
-        statusText.innerText = state.error;
-      } else if (state.count > 0) {
-        statusText.style.display = 'block';
-        await handleFinishedCapture(state.count, {
+        setStatusUI(state.error, 'error');
+      } else if (state.savedHistoryId || state.count > 0) {
+        await handleFinishedCapture(state.count || 0, {
+          historyId: state.savedHistoryId || null,
           title: state.title,
           url: state.url,
           stoppedEarly: state.stoppedEarly
@@ -230,12 +263,14 @@ async function startCapture(mode) {
   settingsPanel.hidden = true;
   btnSettings.setAttribute('aria-expanded', 'false');
   setBusy(true);
-  btnStop.innerText = getStopButtonLabel(mode, stopBehavior);
+  setStopLabel(getStopButtonLabel(mode, stopBehavior));
   exportSection.style.display = 'none';
-  statusText.style.display = 'block';
-  statusText.innerText = mode === 'region'
-    ? 'Drag on page to select region (Esc to cancel)...'
-    : (delaySec > 0 ? `Starting in ${delaySec}s...` : 'Starting capture...');
+  setStatusUI(
+    mode === 'region'
+      ? 'Drag on page to select region (Esc to cancel)...'
+      : (delaySec > 0 ? `Starting in ${delaySec}s...` : 'Starting capture...'),
+    'loading'
+  );
 
   try {
     const res = await chrome.runtime.sendMessage({
@@ -259,8 +294,7 @@ async function startCapture(mode) {
     }
   } catch (err) {
     setBusy(false);
-    statusText.style.display = 'block';
-    statusText.innerText = `❌ Could not start capture: ${err?.message || err}`;
+    setStatusUI(`Could not start capture: ${err?.message || err}`, 'error');
   }
 }
 
@@ -271,6 +305,6 @@ btnRegion.addEventListener('click', () => startCapture('region'));
 btnStop.addEventListener('click', () => {
   const stopBehavior = stopBehaviorSelect.value === 'cancel' ? 'cancel' : 'save';
   btnStop.disabled = true;
-  btnStop.innerText = stopBehavior === 'cancel' ? '⏳ Cancelling...' : '⏳ Stopping & Saving...';
+  setStopLabel(stopBehavior === 'cancel' ? 'Cancelling...' : 'Stopping & Saving...');
   chrome.runtime.sendMessage({ type: 'STOP_CAPTURE', stopBehavior });
 });

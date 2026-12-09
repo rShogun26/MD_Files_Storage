@@ -321,25 +321,15 @@ function canvasToBlobSafe(canvas, mime, quality) {
   });
 }
 
-async function encodeHistoryTileBlob(tile, preferCompact) {
+async function encodeHistoryTileBlob(tile) {
   const canWebp = tile.canvas.width <= 16383 && tile.height <= 16383;
-  if (preferCompact) {
-    if (canWebp) {
-      const webp = await canvasToBlobSafe(tile.canvas, 'image/webp', 0.95);
-      if (webp) return webp;
-    }
-    const jpg = await canvasToBlobSafe(tile.canvas, 'image/jpeg', 0.95);
-    if (jpg) return jpg;
-    return await canvasToBlobSafe(tile.canvas, 'image/png');
-  }
-
-  const png = await canvasToBlobSafe(tile.canvas, 'image/png');
-  if (png) return png;
   if (canWebp) {
-    const webp = await canvasToBlobSafe(tile.canvas, 'image/webp', 0.95);
+    const webp = await canvasToBlobSafe(tile.canvas, 'image/webp', 0.9);
     if (webp) return webp;
   }
-  return await canvasToBlobSafe(tile.canvas, 'image/jpeg', 0.95);
+  const jpg = await canvasToBlobSafe(tile.canvas, 'image/jpeg', 0.92);
+  if (jpg) return jpg;
+  return await canvasToBlobSafe(tile.canvas, 'image/png');
 }
 
 async function deleteHistoryRecordFromDb(db, id) {
@@ -409,19 +399,19 @@ async function getAllHistoryIdsSorted(db) {
 async function saveStitchedToHistory(stitchedObj, thumbBlob, meta = currentCaptureMeta, onProgress = null) {
   if (!stitchedObj || !stitchedObj.tiles || stitchedObj.tiles.length === 0) return null;
 
-  const totalPixels = stitchedObj.width * stitchedObj.height;
-  const preferCompact = totalPixels > 20_000_000 || stitchedObj.tiles.length > 1;
-  const tileBlobs = [];
-  for (let t = 0; t < stitchedObj.tiles.length; t++) {
-    const tile = stitchedObj.tiles[t];
-    const blob = await encodeHistoryTileBlob(tile, preferCompact);
-    if (!blob) return null;
-    tileBlobs.push({ yStart: tile.yStart, height: tile.height, blob });
-    if (typeof onProgress === 'function') {
-      onProgress((t + 1) / stitchedObj.tiles.length);
-    }
-    await yieldToUi();
-  }
+  let encodedCount = 0;
+  const totalTiles = stitchedObj.tiles.length;
+  const tileBlobs = await Promise.all(
+    stitchedObj.tiles.map(async (tile) => {
+      const blob = await encodeHistoryTileBlob(tile);
+      encodedCount++;
+      if (typeof onProgress === 'function') {
+        onProgress(encodedCount / totalTiles);
+      }
+      return { yStart: tile.yStart, height: tile.height, blob };
+    })
+  );
+  if (tileBlobs.some((t) => !t.blob)) return null;
 
   const db = await openHistoryDb();
   try {
@@ -618,26 +608,29 @@ async function loadCaptureFromHistory(id, statusEl, previewImgEl, exportSectionE
       if (tileRecords.length < tileCount) {
         throw new Error('Saved capture is incomplete');
       }
-      for (let i = 0; i < tileCount; i++) {
-        timer.update(20 + Math.round((i / Math.max(1, tileCount)) * 65), `Loading saved capture (${i + 1}/${tileCount})...`);
-        const tb = tileRecords[i];
-        if (!tb || !tb.blob) {
-          throw new Error(`Missing tile ${i + 1} in saved capture`);
-        }
-        if (tileCount === 1 && tb.blob.type === 'image/png') {
-          cachedSinglePngBlob = tb.blob;
-        }
-        const bmp = await createImageBitmap(tb.blob);
-        const canvas = document.createElement('canvas');
-        canvas.width = metaEntry.width;
-        canvas.height = tb.height;
-        const ctx = canvas.getContext('2d', { alpha: false });
-        ctx.imageSmoothingEnabled = false;
-        ctx.drawImage(bmp, 0, 0);
-        bmp.close();
-        tiles.push({ canvas, ctx, yStart: tb.yStart, height: tb.height });
-        if (i + 1 < tileCount) await yieldToUi();
-      }
+      let decodedCount = 0;
+      const decodedTiles = await Promise.all(
+        tileRecords.slice(0, tileCount).map(async (tb, i) => {
+          if (!tb || !tb.blob) {
+            throw new Error(`Missing tile ${i + 1} in saved capture`);
+          }
+          if (tileCount === 1 && tb.blob.type === 'image/png') {
+            cachedSinglePngBlob = tb.blob;
+          }
+          const bmp = await createImageBitmap(tb.blob);
+          const canvas = document.createElement('canvas');
+          canvas.width = metaEntry.width;
+          canvas.height = tb.height;
+          const ctx = canvas.getContext('2d', { alpha: false });
+          ctx.imageSmoothingEnabled = false;
+          ctx.drawImage(bmp, 0, 0);
+          bmp.close();
+          decodedCount++;
+          timer.update(20 + Math.round((decodedCount / Math.max(1, tileCount)) * 65), `Loading saved capture (${decodedCount}/${tileCount})...`);
+          return { canvas, ctx, yStart: tb.yStart, height: tb.height };
+        })
+      );
+      tiles.push(...decodedTiles);
     } else if (legacyEntry && Array.isArray(legacyEntry.tileBlobs) && legacyEntry.tileBlobs.length > 0) {
       const tileCount = legacyEntry.tileBlobs.length;
       for (let i = 0; i < tileCount; i++) {
@@ -2250,6 +2243,8 @@ function bindExportButtons({
 }) {
   const SVG_ICONS = {
     copy: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect width="14" height="14" x="8" y="8" rx="2"/><path d="M4 16c-1.1 0-2-.9-2-2V4c0-1.1.9-2 2-2h10c1.1 0 2 .9 2 2"/></svg>',
+    copyDashboard: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M15 3h6v6"/><path d="M10 14 21 3"/><path d="M18 13v6a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h6"/></svg>',
+    image: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect width="18" height="18" x="3" y="3" rx="2" ry="2"/><circle cx="9" cy="9" r="2"/><path d="m21 15-3.086-3.086a2 2 0 0 0-2.828 0L6 21"/></svg>',
     download: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="7 10 12 15 17 10"/><line x1="12" x2="12" y1="15" y2="3"/></svg>',
     archive: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect width="20" height="5" x="2" y="3" rx="1"/><path d="M4 8v11a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8"/><path d="M10 12h4"/></svg>',
     pdf: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M15 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V7Z"/><path d="M14 2v4a2 2 0 0 0 2 2h4"/><path d="M10 9H8"/><path d="M16 13H8"/><path d="M16 17H8"/></svg>',
@@ -2299,7 +2294,7 @@ function bindExportButtons({
   function getCopyIdleState(pageMode) {
     if (pageMode === 'multi') {
       return copyButtonMode === 'dashboard'
-        ? { iconKey: 'copy', modernLabel: 'Open Editor', legacyLabel: '📋 Copy in Dashboard ↗', title: 'Open in Editor to copy pages' }
+        ? { iconKey: 'copyDashboard', modernLabel: 'Copy ↗', legacyLabel: '📋 Copy in Dashboard ↗', title: 'Copy pages in Dashboard' }
         : { iconKey: 'copy', modernLabel: 'Copy View', legacyLabel: '📋 Copy Visible', title: 'Copy visible region to clipboard (C)' };
     }
     return { iconKey: 'copy', modernLabel: 'Copy', legacyLabel: '📋 Copy to Clipboard', title: 'Copy full capture to clipboard (C)' };
@@ -2328,7 +2323,7 @@ function bindExportButtons({
     if (!btnPng.disabled) {
       setBtnDisplay(btnPng, pageMode === 'multi'
         ? { iconKey: 'archive', modernLabel: 'ZIP', legacyLabel: '🖼️ Save ZIP', title: `Download multi-page ${fmtLabel} archive as ZIP (S)` }
-        : { iconKey: 'download', modernLabel: fmtLabel, legacyLabel: `🖼️ Save ${fmtLabel}`, title: `Download ${fmtLabel} image (S)` });
+        : { iconKey: 'image', modernLabel: fmtLabel, legacyLabel: `🖼️ Save ${fmtLabel}`, title: `Save ${fmtLabel} image (S)` });
     }
     if (!btnPdf.disabled) {
       setBtnDisplay(btnPdf, pageMode === 'multi'
@@ -2447,7 +2442,7 @@ function bindExportButtons({
         if (!blob) throw new Error('Image encoding failed');
         if (!cachedBlob) setCachedExportBlob(format, quality, blob);
         downloadBlob(blob, buildSmartFilename(ext));
-        setBtnDisplay(btnPng, { iconKey: 'download', modernLabel: label, legacyLabel: `🖼️ Save ${label}` });
+        setBtnDisplay(btnPng, { iconKey: 'image', modernLabel: label, legacyLabel: `🖼️ Save ${label}` });
       }
     } catch (e) {
       console.error(e);

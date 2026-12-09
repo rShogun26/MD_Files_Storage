@@ -1,6 +1,6 @@
 let popupPort = null;
 let stopRequested = false;
-let lastCapture = { slices: [], error: null, title: '', url: '', stoppedEarly: false };
+let lastCapture = { slices: [], error: null, title: '', url: '', stoppedEarly: false, savedHistoryId: null };
 let captureState = {
   inProgress: false,
   mode: 'full',
@@ -12,6 +12,562 @@ let captureState = {
   url: ''
 };
 const notificationTargets = new Map();
+
+const HISTORY_DB_NAME = 'ss_capture_history';
+const HISTORY_DB_VERSION = 2;
+const HISTORY_STORE = 'captures';
+const HISTORY_META_STORE = 'meta';
+const HISTORY_TILES_STORE = 'tiles';
+const HISTORY_LIMIT = 5;
+const HISTORY_CHANNEL_NAME = 'ss_history_events';
+let lastBgHistoryId = 0;
+
+function notifyHistoryUpdatedFromBg(action, id = null) {
+  if (typeof BroadcastChannel === 'undefined') return;
+  try {
+    const ch = new BroadcastChannel(HISTORY_CHANNEL_NAME);
+    ch.postMessage({ type: 'HISTORY_UPDATED', action, id });
+    ch.close();
+  } catch (_) {}
+}
+
+function openBgHistoryDb() {
+  return new Promise((resolve, reject) => {
+    const req = indexedDB.open(HISTORY_DB_NAME, HISTORY_DB_VERSION);
+    req.onupgradeneeded = () => {
+      const db = req.result;
+      if (!db.objectStoreNames.contains(HISTORY_STORE)) {
+        db.createObjectStore(HISTORY_STORE, { keyPath: 'id' });
+      }
+      if (!db.objectStoreNames.contains(HISTORY_META_STORE)) {
+        db.createObjectStore(HISTORY_META_STORE, { keyPath: 'id' });
+      }
+      if (!db.objectStoreNames.contains(HISTORY_TILES_STORE)) {
+        const tileStore = db.createObjectStore(HISTORY_TILES_STORE, { keyPath: 'key' });
+        tileStore.createIndex('captureId', 'captureId', { unique: false });
+      }
+    };
+    req.onsuccess = () => resolve(req.result);
+    req.onerror = () => reject(req.error);
+  });
+}
+
+function deleteBgHistoryRecord(db, id) {
+  return new Promise((resolve, reject) => {
+    const storeNames = [];
+    if (db.objectStoreNames.contains(HISTORY_META_STORE)) storeNames.push(HISTORY_META_STORE);
+    if (db.objectStoreNames.contains(HISTORY_TILES_STORE)) storeNames.push(HISTORY_TILES_STORE);
+    if (db.objectStoreNames.contains(HISTORY_STORE)) storeNames.push(HISTORY_STORE);
+    if (storeNames.length === 0) return resolve();
+
+    const tx = db.transaction(storeNames, 'readwrite');
+    if (db.objectStoreNames.contains(HISTORY_META_STORE)) {
+      tx.objectStore(HISTORY_META_STORE).delete(id);
+    }
+    if (db.objectStoreNames.contains(HISTORY_STORE)) {
+      tx.objectStore(HISTORY_STORE).delete(id);
+    }
+    if (db.objectStoreNames.contains(HISTORY_TILES_STORE)) {
+      const idx = tx.objectStore(HISTORY_TILES_STORE).index('captureId');
+      const req = idx.openKeyCursor(IDBKeyRange.only(id));
+      req.onsuccess = () => {
+        const cursor = req.result;
+        if (cursor) {
+          tx.objectStore(HISTORY_TILES_STORE).delete(cursor.primaryKey);
+          cursor.continue();
+        }
+      };
+    }
+    tx.oncomplete = () => resolve();
+    tx.onerror = () => reject(tx.error);
+    tx.onabort = () => reject(tx.error || new Error('Transaction aborted'));
+  });
+}
+
+async function getBgHistoryIdsSorted(db) {
+  const entries = [];
+  if (db.objectStoreNames.contains(HISTORY_META_STORE)) {
+    const metaList = await new Promise((resolve) => {
+      const tx = db.transaction(HISTORY_META_STORE, 'readonly');
+      const req = tx.objectStore(HISTORY_META_STORE).getAll();
+      req.onsuccess = () => resolve(req.result || []);
+      req.onerror = () => resolve([]);
+    });
+    for (const m of metaList) {
+      if (m && m.id != null) entries.push({ id: m.id, createdAt: m.createdAt || m.id });
+    }
+  }
+  if (db.objectStoreNames.contains(HISTORY_STORE)) {
+    const seen = new Set(entries.map((e) => e.id));
+    const legacy = await new Promise((resolve) => {
+      const out = [];
+      const tx = db.transaction(HISTORY_STORE, 'readonly');
+      const req = tx.objectStore(HISTORY_STORE).openCursor();
+      req.onsuccess = () => {
+        const c = req.result;
+        if (c) {
+          const v = c.value;
+          if (v && v.id != null && !seen.has(v.id)) {
+            out.push({ id: v.id, createdAt: v.createdAt || v.id });
+          }
+          c.continue();
+        } else {
+          resolve(out);
+        }
+      };
+      req.onerror = () => resolve(out);
+    });
+    entries.push(...legacy);
+  }
+  entries.sort((a, b) => b.createdAt - a.createdAt);
+  return entries.map((e) => e.id);
+}
+
+function extractBgLumaStrip(bitmap, sx, sy, swSrc, shSrc, targetW = 128) {
+  const x = Math.max(0, Math.min(bitmap.width - 1, Math.round(sx)));
+  const y = Math.max(0, Math.min(bitmap.height - 1, Math.round(sy)));
+  const w = Math.max(1, Math.min(bitmap.width - x, Math.round(swSrc)));
+  const h = Math.max(1, Math.min(bitmap.height - y, Math.round(shSrc)));
+  const sw = Math.min(targetW, Math.max(16, w));
+  const canvas = new OffscreenCanvas(sw, h);
+  const ctx = canvas.getContext('2d', { willReadFrequently: true });
+  ctx.imageSmoothingEnabled = true;
+  ctx.drawImage(bitmap, x, y, w, h, 0, 0, sw, h);
+  const rgba = ctx.getImageData(0, 0, sw, h).data;
+  const luma = new Uint8Array(sw * h);
+  for (let i = 0, j = 0; i < luma.length; i++, j += 4) {
+    luma[i] = (rgba[j] * 77 + rgba[j + 1] * 150 + rgba[j + 2] * 29) >> 8;
+  }
+  return { luma, sw, height: h };
+}
+
+function computeBgStripVariance(strip) {
+  const { luma, sw, height } = strip;
+  let totalVar = 0;
+  let rows = 0;
+  const step = Math.max(1, Math.floor(height / 24));
+  for (let r = 0; r < height; r += step) {
+    const off = r * sw;
+    let mean = 0;
+    for (let x = 0; x < sw; x++) mean += luma[off + x];
+    mean /= sw;
+    let v = 0;
+    for (let x = 0; x < sw; x++) {
+      const d = luma[off + x] - mean;
+      v += d * d;
+    }
+    totalVar += v / sw;
+    rows++;
+  }
+  return rows > 0 ? totalVar / rows : 0;
+}
+
+function findBgSeamOverlapPx(prevTail, currBitmap, contentLeft, contentW, visTopPx, expectedOverlapPx, nativeDpr) {
+  if (!prevTail || prevTail.height < 12 || prevTail.variance < 16) return expectedOverlapPx;
+
+  const tailH = prevTail.height;
+  const sw = prevTail.sw;
+  const expectedMatchTopY = visTopPx + expectedOverlapPx - tailH;
+  const searchRadius = Math.max(24, Math.round(96 * nativeDpr));
+  const winTop = Math.max(visTopPx, expectedMatchTopY - searchRadius);
+  const winBottom = Math.min(currBitmap.height, expectedMatchTopY + tailH + searchRadius);
+  if (winBottom - winTop < tailH) return expectedOverlapPx;
+
+  const currStrip = extractBgLumaStrip(currBitmap, contentLeft, winTop, contentW, winBottom - winTop, sw);
+  if (currStrip.sw !== sw || currStrip.height < tailH) return expectedOverlapPx;
+
+  const maxLocalY = currStrip.height - tailH;
+  const prevLuma = prevTail.luma;
+  const currLuma = currStrip.luma;
+
+  const bandMad = (localY, rowStep) => {
+    let err = 0;
+    let cnt = 0;
+    for (let r = 0; r < tailH; r += rowStep) {
+      const offP = r * sw;
+      const offC = (localY + r) * sw;
+      let rowErr = 0;
+      for (let x = 0; x < sw; x++) {
+        rowErr += Math.abs(prevLuma[offP + x] - currLuma[offC + x]);
+      }
+      err += rowErr / sw;
+      cnt++;
+    }
+    return cnt > 0 ? err / cnt : Infinity;
+  };
+
+  let bestLocalY = -1;
+  let bestErr = Infinity;
+  const coarseStep = Math.max(2, Math.round(nativeDpr * 2));
+  const coarseRowStep = Math.max(2, Math.floor(tailH / 16));
+  for (let ly = 0; ly <= maxLocalY; ly += coarseStep) {
+    const e = bandMad(ly, coarseRowStep);
+    if (e < bestErr) {
+      bestErr = e;
+      bestLocalY = ly;
+    }
+  }
+  if (bestLocalY < 0) return expectedOverlapPx;
+
+  const fineStart = Math.max(0, bestLocalY - coarseStep - 2);
+  const fineEnd = Math.min(maxLocalY, bestLocalY + coarseStep + 2);
+  bestErr = Infinity;
+  for (let ly = fineStart; ly <= fineEnd; ly++) {
+    const e = bandMad(ly, 1);
+    if (e < bestErr) {
+      bestErr = e;
+      bestLocalY = ly;
+    }
+  }
+
+  const expectedLocalY = expectedMatchTopY - winTop;
+  const expectedErr = (expectedLocalY >= 0 && expectedLocalY <= maxLocalY)
+    ? bandMad(expectedLocalY, 1)
+    : Infinity;
+
+  const bestCandTopY = winTop + bestLocalY;
+  const shiftPx = Math.abs(bestCandTopY - expectedMatchTopY);
+  const accept = bestErr < 9.5 && (
+    expectedErr === Infinity ||
+    bestErr <= expectedErr - 0.35 ||
+    shiftPx <= Math.round(6 * nativeDpr)
+  );
+  if (!accept) return expectedOverlapPx;
+
+  return Math.max(0, Math.min(currBitmap.height - visTopPx, (bestCandTopY + tailH) - visTopPx));
+}
+
+async function encodeBgTileFast(canvas) {
+  const canWebp = canvas.width <= 16383 && canvas.height <= 16383;
+  if (canWebp) {
+    try {
+      const webp = await canvas.convertToBlob({ type: 'image/webp', quality: 0.9 });
+      if (webp) return webp;
+    } catch (_) {}
+  }
+  try {
+    const jpg = await canvas.convertToBlob({ type: 'image/jpeg', quality: 0.92 });
+    if (jpg) return jpg;
+  } catch (_) {}
+  return await canvas.convertToBlob({ type: 'image/png' });
+}
+
+async function decodeSliceBitmapBg(dataUrl) {
+  const res = await fetch(dataUrl);
+  const blob = await res.blob();
+  return await createImageBitmap(blob);
+}
+
+async function stitchAndSaveHistoryInBackground(rawSlices, meta) {
+  if (!Array.isArray(rawSlices) || rawSlices.length === 0) return null;
+  if (typeof OffscreenCanvas === 'undefined' || typeof indexedDB === 'undefined') return null;
+
+  const count = rawSlices.length;
+  const tiles = [];
+  let nativeDpr = 1;
+  let targetDpr = 1;
+  let scaleRatio = 1;
+  let useNativeCopy = true;
+  let srcLeftPx = 0;
+  let srcWidthPx = 0;
+  let outWidth = 0;
+  let hasSidebars = false;
+  let innerSrcLeftPx = 0;
+  let innerSrcWidthPx = 0;
+  let innerDstLeftPx = 0;
+  let innerDstWidthPx = 0;
+  let leftBgColor = '#ffffff';
+  let rightBgColor = '#ffffff';
+  let maxTileHeight = 8192;
+  let capturedUntilDocPx = 0;
+  let totalSrcHeight = 0;
+  let totalPhysicalHeight = 0;
+  let validSlices = 0;
+  let prevTailStrip = null;
+
+  function ensureTileForY(y) {
+    const tileIndex = Math.max(0, Math.floor(y / maxTileHeight));
+    while (tiles.length <= tileIndex) {
+      const yStart = tiles.length * maxTileHeight;
+      const tileCanvas = new OffscreenCanvas(outWidth, maxTileHeight);
+      const tCtx = tileCanvas.getContext('2d', { alpha: false });
+      tCtx.imageSmoothingEnabled = !useNativeCopy;
+      if (!useNativeCopy) tCtx.imageSmoothingQuality = 'high';
+      tiles.push({ canvas: tileCanvas, ctx: tCtx, yStart, height: maxTileHeight });
+    }
+    return tiles[tileIndex];
+  }
+
+  // Prefetch next bitmap in parallel while compositing current slice
+  let nextBitmapPromise = rawSlices[0] && rawSlices[0].dataUrl
+    ? decodeSliceBitmapBg(rawSlices[0].dataUrl)
+    : Promise.resolve(null);
+
+  for (let i = 0; i < count; i++) {
+    const slice = rawSlices[i];
+    const bitmap = await nextBitmapPromise;
+    nextBitmapPromise = (i + 1 < count && rawSlices[i + 1] && rawSlices[i + 1].dataUrl)
+      ? decodeSliceBitmapBg(rawSlices[i + 1].dataUrl)
+      : Promise.resolve(null);
+
+    if (!bitmap || !slice || !slice.step) continue;
+    const step = slice.step;
+
+    try {
+      const isFirstSlice = validSlices === 0;
+      if (isFirstSlice) {
+        nativeDpr = bitmap.width / Math.max(1, step.windowWidth || bitmap.width);
+        targetDpr = step.targetDpr
+          ? Math.min(3, Math.max(1, Number(step.targetDpr) || nativeDpr))
+          : nativeDpr;
+        scaleRatio = targetDpr / nativeDpr;
+        useNativeCopy = Math.abs(targetDpr - nativeDpr) <= 0.02;
+        srcLeftPx = Math.round(step.visLeft * nativeDpr);
+        srcWidthPx = Math.max(1, Math.min(bitmap.width - srcLeftPx, Math.round(step.visWidth * nativeDpr)));
+        outWidth = useNativeCopy
+          ? srcWidthPx
+          : Math.max(1, Math.round(step.visWidth * targetDpr));
+        maxTileHeight = Math.min(8192, Math.max(1000, Math.floor(48_000_000 / Math.max(1, outWidth))));
+
+        if (step.isInner && typeof step.scrollerLeft === 'number' && typeof step.scrollerWidth === 'number') {
+          innerSrcLeftPx = Math.max(srcLeftPx, Math.min(srcLeftPx + srcWidthPx - 1, Math.round(step.scrollerLeft * nativeDpr)));
+          innerSrcWidthPx = Math.max(1, Math.min(srcLeftPx + srcWidthPx - innerSrcLeftPx, Math.round(step.scrollerWidth * nativeDpr)));
+          hasSidebars = (innerSrcLeftPx > srcLeftPx + 1) || (innerSrcLeftPx + innerSrcWidthPx < srcLeftPx + srcWidthPx - 1);
+          if (hasSidebars) {
+            innerDstLeftPx = useNativeCopy
+              ? (innerSrcLeftPx - srcLeftPx)
+              : Math.round((innerSrcLeftPx - srcLeftPx) * scaleRatio);
+            innerDstWidthPx = useNativeCopy
+              ? innerSrcWidthPx
+              : Math.max(1, Math.min(outWidth - innerDstLeftPx, Math.round(innerSrcWidthPx * scaleRatio)));
+            leftBgColor = step.leftBgColor || '#ffffff';
+            rightBgColor = step.rightBgColor || '#ffffff';
+          }
+        }
+      }
+
+      const isLast = i === count - 1;
+      const sliceTopDocPx = Math.round(step.docYAtVisTop * nativeDpr);
+      const visTopPx = Math.round(step.visTop * nativeDpr);
+      const plannedOverlapCss = step.plannedOverlapCss || Math.min(48, Math.max(16, Math.round((step.visHeight || 0) * 0.06)));
+      const bottomTrimCss = isLast ? 0 : Math.min(72, Math.floor(plannedOverlapCss * 0.5), Math.floor((step.visHeight || 0) * 0.1));
+      const bottomTrim = isLast ? 0 : Math.max(2, Math.round(bottomTrimCss * nativeDpr));
+      const visHeightPx = Math.max(1, Math.min(bitmap.height - visTopPx, Math.round(step.visHeight * nativeDpr)) - bottomTrim);
+      const maxDocPx = Math.round(step.scrollHeight * nativeDpr);
+      const sliceBottomDocPx = Math.min(maxDocPx, sliceTopDocPx + visHeightPx);
+
+      if (isFirstSlice) capturedUntilDocPx = sliceTopDocPx;
+      validSlices++;
+
+      const expectedOverlapPx = Math.max(0, capturedUntilDocPx - sliceTopDocPx);
+      const contentLeftPx = hasSidebars ? innerSrcLeftPx : srcLeftPx;
+      const contentWidthPx = hasSidebars ? innerSrcWidthPx : srcWidthPx;
+      const overlapPx = (!isFirstSlice && prevTailStrip)
+        ? findBgSeamOverlapPx(prevTailStrip, bitmap, contentLeftPx, contentWidthPx, visTopPx, expectedOverlapPx, nativeDpr)
+        : expectedOverlapPx;
+      const newHeightPx = Math.min(
+        Math.max(0, bitmap.height - (visTopPx + overlapPx) - bottomTrim),
+        Math.max(0, sliceBottomDocPx - (sliceTopDocPx + overlapPx))
+      );
+      if (newHeightPx <= 0) continue;
+
+      const dstYStart = useNativeCopy ? totalSrcHeight : Math.round(totalSrcHeight * scaleRatio);
+      const dstYEnd = useNativeCopy
+        ? totalSrcHeight + newHeightPx
+        : Math.round((totalSrcHeight + newHeightPx) * scaleRatio);
+      const dstSliceH = dstYEnd - dstYStart;
+      if (dstSliceH <= 0) {
+        totalSrcHeight += newHeightPx;
+        capturedUntilDocPx = sliceTopDocPx + overlapPx + newHeightPx;
+        continue;
+      }
+
+      const useSidebarComposite = !isFirstSlice && hasSidebars;
+      const sliceSrcStartY = visTopPx + overlapPx;
+      const sliceSrcLeft = Math.max(0, Math.min(bitmap.width - 1, useSidebarComposite ? innerSrcLeftPx : srcLeftPx));
+      const sliceSrcW = Math.max(1, Math.min(bitmap.width - sliceSrcLeft, useSidebarComposite ? innerSrcWidthPx : srcWidthPx));
+      const sliceSrcH = Math.max(1, Math.min(bitmap.height - sliceSrcStartY, newHeightPx));
+      const drawDstLeft = useSidebarComposite ? innerDstLeftPx : 0;
+      const drawDstW = useSidebarComposite ? innerDstWidthPx : outWidth;
+
+      let remainingDst = dstSliceH;
+      let curDstY = dstYStart;
+
+      while (remainingDst > 0) {
+        const tile = ensureTileForY(curDstY);
+        const offsetInTile = curDstY - tile.yStart;
+        const drawH = Math.min(remainingDst, tile.height - offsetInTile);
+        if (drawH <= 0 || !Number.isFinite(drawH)) break;
+        if (useSidebarComposite) {
+          if (drawDstLeft > 0) {
+            tile.ctx.fillStyle = leftBgColor;
+            tile.ctx.fillRect(0, offsetInTile, drawDstLeft, drawH);
+          }
+          const rightStart = drawDstLeft + drawDstW;
+          if (rightStart < outWidth) {
+            tile.ctx.fillStyle = rightBgColor;
+            tile.ctx.fillRect(rightStart, offsetInTile, outWidth - rightStart, drawH);
+          }
+        }
+        if (useNativeCopy) {
+          const curSrcY = sliceSrcStartY + (curDstY - dstYStart);
+          const curDrawH = Math.max(1, Math.min(bitmap.height - curSrcY, drawH));
+          tile.ctx.drawImage(
+            bitmap,
+            sliceSrcLeft, curSrcY, sliceSrcW, curDrawH,
+            drawDstLeft, offsetInTile, drawDstW, drawH
+          );
+        } else {
+          const segSrcY = sliceSrcStartY + ((curDstY - dstYStart) / dstSliceH) * sliceSrcH;
+          const segSrcH = (drawH / dstSliceH) * sliceSrcH;
+          tile.ctx.drawImage(
+            bitmap,
+            sliceSrcLeft, segSrcY, sliceSrcW, segSrcH,
+            drawDstLeft, offsetInTile, drawDstW, drawH
+          );
+        }
+        curDstY += drawH;
+        remainingDst -= drawH;
+      }
+
+      totalSrcHeight += newHeightPx;
+      totalPhysicalHeight = dstYEnd;
+      capturedUntilDocPx = sliceTopDocPx + overlapPx + newHeightPx;
+
+      if (!isLast) {
+        const tailH = Math.min(Math.round(48 * nativeDpr), sliceSrcH);
+        if (tailH >= 12) {
+          const tail = extractBgLumaStrip(
+            bitmap,
+            contentLeftPx,
+            sliceSrcStartY + sliceSrcH - tailH,
+            contentWidthPx,
+            tailH,
+            128
+          );
+          tail.variance = computeBgStripVariance(tail);
+          prevTailStrip = tail;
+        } else {
+          prevTailStrip = null;
+        }
+      } else {
+        prevTailStrip = null;
+      }
+    } finally {
+      bitmap.close();
+    }
+  }
+
+  if (validSlices === 0 || totalPhysicalHeight <= 0 || tiles.length === 0) return null;
+
+  // Trim last tile to exact height
+  const lastTile = tiles[tiles.length - 1];
+  const exactLastH = totalPhysicalHeight - lastTile.yStart;
+  if (exactLastH > 0 && exactLastH < lastTile.height) {
+    const trimmed = new OffscreenCanvas(outWidth, exactLastH);
+    const tCtx = trimmed.getContext('2d', { alpha: false });
+    tCtx.imageSmoothingEnabled = false;
+    tCtx.drawImage(lastTile.canvas, 0, 0, outWidth, exactLastH, 0, 0, outWidth, exactLastH);
+    lastTile.canvas = trimmed;
+    lastTile.ctx = tCtx;
+    lastTile.height = exactLastH;
+  }
+
+  // Generate thumbnail and encode all tiles IN PARALLEL for maximum speed
+  const outHeight = totalPhysicalHeight;
+  const thumbW = Math.min(900, outWidth);
+  const thumbScale = thumbW / outWidth;
+  const previewSrcH = Math.min(outHeight, Math.round(2400 / thumbScale));
+  const thumbCanvas = new OffscreenCanvas(thumbW, Math.max(1, Math.round(previewSrcH * thumbScale)));
+  const thumbCtx = thumbCanvas.getContext('2d', { alpha: false });
+  thumbCtx.imageSmoothingEnabled = true;
+  thumbCtx.imageSmoothingQuality = 'high';
+  const scaleY = thumbCanvas.height / previewSrcH;
+  for (const tile of tiles) {
+    const overlapTop = Math.max(0, tile.yStart);
+    const overlapBottom = Math.min(previewSrcH, tile.yStart + tile.height);
+    const h = overlapBottom - overlapTop;
+    if (h <= 0) continue;
+    thumbCtx.drawImage(
+      tile.canvas,
+      0, overlapTop - tile.yStart, outWidth, h,
+      0, overlapTop * scaleY, thumbCanvas.width, h * scaleY
+    );
+  }
+
+  const [thumbBlob, encodedTiles] = await Promise.all([
+    thumbCanvas.convertToBlob({ type: 'image/jpeg', quality: 0.85 }).catch(() => null),
+    Promise.all(
+      tiles.map(async (tile) => ({
+        yStart: tile.yStart,
+        height: tile.height,
+        blob: await encodeBgTileFast(tile.canvas)
+      }))
+    )
+  ]);
+
+  if (encodedTiles.some((t) => !t.blob)) return null;
+
+  const db = await openBgHistoryDb();
+  try {
+    const id = Math.max(Date.now(), lastBgHistoryId + 1);
+    lastBgHistoryId = id;
+
+    const existingIds = await getBgHistoryIdsSorted(db);
+    for (let i = HISTORY_LIMIT - 1; i < existingIds.length; i++) {
+      await deleteBgHistoryRecord(db, existingIds[i]).catch(() => {});
+    }
+
+    const metaEntry = {
+      id,
+      createdAt: id,
+      width: outWidth,
+      height: outHeight,
+      dpr: targetDpr,
+      previewSrcHeight: previewSrcH,
+      title: (meta && meta.title) || '',
+      url: (meta && meta.url) || '',
+      thumbBlob: thumbBlob || null,
+      tileCount: encodedTiles.length
+    };
+
+    const remainingOldIds = existingIds.slice(0, Math.max(0, HISTORY_LIMIT - 1));
+    while (true) {
+      try {
+        await new Promise((resolve, reject) => {
+          const tx = db.transaction([HISTORY_META_STORE, HISTORY_TILES_STORE], 'readwrite');
+          const tileStore = tx.objectStore(HISTORY_TILES_STORE);
+          for (let i = 0; i < encodedTiles.length; i++) {
+            tileStore.put({
+              key: `${id}_${i}`,
+              captureId: id,
+              index: i,
+              yStart: encodedTiles[i].yStart,
+              height: encodedTiles[i].height,
+              blob: encodedTiles[i].blob
+            });
+          }
+          tx.objectStore(HISTORY_META_STORE).put(metaEntry);
+          tx.oncomplete = () => resolve();
+          tx.onerror = () => reject(tx.error);
+          tx.onabort = () => reject(tx.error || new Error('Transaction aborted'));
+        });
+        notifyHistoryUpdatedFromBg('added', id);
+        return id;
+      } catch (err) {
+        const isQuota = err && (err.name === 'QuotaExceededError' || /quota/i.test(String(err.message || err)));
+        if (isQuota && remainingOldIds.length > 0) {
+          const oldestId = remainingOldIds.pop();
+          await deleteBgHistoryRecord(db, oldestId).catch(() => {});
+          continue;
+        }
+        throw err;
+      }
+    }
+  } finally {
+    db.close();
+  }
+}
 
 const NOTIFICATION_ICON = chrome.runtime.getURL('icons/icon128.png');
 
@@ -63,8 +619,11 @@ chrome.notifications.onClicked.addListener(async (notificationId) => {
 
   if (target) {
     const switched = await switchToCapturedTab(target.tabId, target.windowId);
-    if (!switched && (lastCapture.slices.length > 0 || lastCapture.error)) {
-      chrome.tabs.create({ url: chrome.runtime.getURL('viewer.html') });
+    if (!switched && (lastCapture.savedHistoryId || lastCapture.slices.length > 0 || lastCapture.error)) {
+      const viewerUrl = lastCapture.savedHistoryId
+        ? `${chrome.runtime.getURL('viewer.html')}?id=${lastCapture.savedHistoryId}`
+        : chrome.runtime.getURL('viewer.html');
+      chrome.tabs.create({ url: viewerUrl });
     }
   }
 });
@@ -76,14 +635,20 @@ chrome.notifications.onButtonClicked.addListener(async (notificationId, buttonIn
 
   if (buttonIndex === 1) {
     setBadge('');
-    chrome.tabs.create({ url: chrome.runtime.getURL('viewer.html') });
+    const viewerUrl = lastCapture.savedHistoryId
+      ? `${chrome.runtime.getURL('viewer.html')}?id=${lastCapture.savedHistoryId}`
+      : chrome.runtime.getURL('viewer.html');
+    chrome.tabs.create({ url: viewerUrl });
     return;
   }
 
   if (target) {
     const switched = await switchToCapturedTab(target.tabId, target.windowId);
-    if (!switched && (lastCapture.slices.length > 0 || lastCapture.error)) {
-      chrome.tabs.create({ url: chrome.runtime.getURL('viewer.html') });
+    if (!switched && (lastCapture.savedHistoryId || lastCapture.slices.length > 0 || lastCapture.error)) {
+      const viewerUrl = lastCapture.savedHistoryId
+        ? `${chrome.runtime.getURL('viewer.html')}?id=${lastCapture.savedHistoryId}`
+        : chrome.runtime.getURL('viewer.html');
+      chrome.tabs.create({ url: viewerUrl });
     }
   }
 });
@@ -672,6 +1237,7 @@ chrome.runtime.onMessage.addListener((msg, sender, sendResponse) => {
       progressText: captureState.progressText,
       tabId: captureState.tabId,
       count: lastCapture.slices.length,
+      savedHistoryId: lastCapture.savedHistoryId || null,
       error: lastCapture.error,
       stoppedEarly: Boolean(lastCapture.stoppedEarly),
       title: lastCapture.title || captureState.title,
@@ -683,6 +1249,7 @@ chrome.runtime.onMessage.addListener((msg, sender, sendResponse) => {
   if (msg.type === 'GET_CAPTURE_META') {
     sendResponse({
       count: lastCapture.slices.length,
+      savedHistoryId: lastCapture.savedHistoryId || null,
       error: lastCapture.error,
       stoppedEarly: Boolean(lastCapture.stoppedEarly),
       title: lastCapture.title || captureState.title,
@@ -700,6 +1267,7 @@ chrome.runtime.onMessage.addListener((msg, sender, sendResponse) => {
 
   if (msg.type === 'CLEAR_CAPTURE') {
     lastCapture.slices = [];
+    lastCapture.savedHistoryId = null;
     lastCapture.error = null;
     lastCapture.stoppedEarly = false;
     setBadge('');
@@ -1876,18 +2444,18 @@ async function runRetinaCapture(tabId, windowId, mode = 'full', targetDpr = 1, d
 
     if (stopRequested && captureState.stopBehavior === 'cancel') {
       cancelledByUser = true;
-      lastCapture = { slices: [], error: null, title: pageTitle, url: pageUrl, stoppedEarly: false };
+      lastCapture = { slices: [], error: null, title: pageTitle, url: pageUrl, stoppedEarly: false, savedHistoryId: null };
       return;
     }
 
     const stoppedEarly = Boolean(stopRequested && rawSlices.length > 0);
-    lastCapture = { slices: rawSlices, error: null, title: pageTitle, url: pageUrl, stoppedEarly };
+    lastCapture = { slices: rawSlices, error: null, title: pageTitle, url: pageUrl, stoppedEarly, savedHistoryId: null };
   } catch (err) {
     if (stopRequested && captureState.stopBehavior === 'cancel') {
       cancelledByUser = true;
-      lastCapture = { slices: [], error: null, title: pageTitle, url: pageUrl, stoppedEarly: false };
+      lastCapture = { slices: [], error: null, title: pageTitle, url: pageUrl, stoppedEarly: false, savedHistoryId: null };
     } else if (rawSlices.length > 0 && stopRequested) {
-      lastCapture = { slices: rawSlices, error: null, title: pageTitle, url: pageUrl, stoppedEarly: true };
+      lastCapture = { slices: rawSlices, error: null, title: pageTitle, url: pageUrl, stoppedEarly: true, savedHistoryId: null };
     } else {
       console.error(err);
       const msg = String(err.message || err);
@@ -1896,7 +2464,8 @@ async function runRetinaCapture(tabId, windowId, mode = 'full', targetDpr = 1, d
         error: `❌ Error: ${msg}`,
         stoppedEarly: false,
         title: pageTitle,
-        url: pageUrl
+        url: pageUrl,
+        savedHistoryId: null
       };
     }
   } finally {
@@ -1904,10 +2473,32 @@ async function runRetinaCapture(tabId, windowId, mode = 'full', targetDpr = 1, d
       detachDebuggerNow(),
       isSingleShot ? cancelRegionSelectionOnTab(tabId) : withTimeout(restorePage(tabId).catch(() => {}), 3000)
     ]);
+
+    // Stitch and save to IndexedDB history directly in the background service worker
+    // so it always completes even when the popup is closed, with zero IPC slice overhead.
+    if (!cancelledByUser && !lastCapture.error && lastCapture.slices.length > 0) {
+      captureState.progressText = 'Saving to history...';
+      setBadge('...', '#6366f1');
+      notifyPopup({ type: 'PROGRESS', text: 'Saving to history...' });
+      try {
+        const savedId = await stitchAndSaveHistoryInBackground(lastCapture.slices, {
+          title: lastCapture.title,
+          url: lastCapture.url
+        });
+        if (savedId) {
+          lastCapture.savedHistoryId = savedId;
+          lastCapture.slices = [];
+        }
+      } catch (saveErr) {
+        console.warn('Background history save failed, falling back to foreground stitch:', saveErr);
+      }
+    }
+
     captureState.inProgress = false;
     captureState.progressText = '';
     stopRequested = false;
 
+    const hasResult = Boolean(lastCapture.savedHistoryId) || lastCapture.slices.length > 0;
     if (popupPort) {
       setBadge('');
       if (cancelledByUser) {
@@ -1916,16 +2507,20 @@ async function runRetinaCapture(tabId, windowId, mode = 'full', targetDpr = 1, d
         notifyPopup({
           type: 'CAPTURE_DONE',
           count: lastCapture.slices.length,
+          historyId: lastCapture.savedHistoryId || null,
           error: lastCapture.error,
           stoppedEarly: Boolean(lastCapture.stoppedEarly),
           title: lastCapture.title,
           url: lastCapture.url
         });
       }
-    } else if (!cancelledByUser && (lastCapture.slices.length > 0 || lastCapture.error)) {
-      if (isSingleShot && lastCapture.slices.length > 0 && !lastCapture.error) {
+    } else if (!cancelledByUser && (hasResult || lastCapture.error)) {
+      if (isSingleShot && hasResult && !lastCapture.error) {
         setBadge('');
-        chrome.tabs.create({ url: chrome.runtime.getURL('viewer.html') });
+        const viewerUrl = lastCapture.savedHistoryId
+          ? `${chrome.runtime.getURL('viewer.html')}?id=${lastCapture.savedHistoryId}`
+          : chrome.runtime.getURL('viewer.html');
+        chrome.tabs.create({ url: viewerUrl });
       } else {
         setBadge(lastCapture.error ? '!' : '✓', lastCapture.error ? '#ef4444' : '#10b981');
         showCompletionNotification(tabId, captureState.windowId, lastCapture.error);

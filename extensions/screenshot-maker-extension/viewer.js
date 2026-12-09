@@ -817,7 +817,15 @@
           await renderHistory(null);
           return;
         }
-        if (meta && meta.count > 0) {
+        if (meta && meta.savedHistoryId) {
+          lastStoppedEarly = Boolean(meta.stoppedEarly);
+          const entry = await loadCaptureFromHistory(meta.savedHistoryId, statusEl, null, exportSection, { timer });
+          if (entry) {
+            activeHistoryId = entry.id;
+            loaded = true;
+            chrome.runtime.sendMessage({ type: 'CLEAR_CAPTURE' }).catch(() => {});
+          }
+        } else if (meta && meta.count > 0) {
           lastStoppedEarly = Boolean(meta.stoppedEarly);
           activeHistoryId = await stitchFromBackground(meta.count, statusEl, null, exportSection, {
             title: meta.title,
