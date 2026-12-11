@@ -1,31 +1,33 @@
 ## 𝐜𝐫𝐞𝐝𝐢𝐭𝐬𝐚𝐟𝐞
 
 ```text
-creditsafe
+UNIVERSAL LOW-CREDIT & DEPLOY-SAFE WORKFLOW (ALL MODELS & ALL TASKS):
 
-UNIVERSAL LOW-CREDIT WORKFLOW (ALL MODELS & ALL TASKS):
+Minimize tool calls, file reads, and output tokens while keeping code production-ready and Vercel-deployable.
 
-Minimize tool calls, file reads, and output tokens while delivering production-ready code.
+DEPLOY-SAFE RULE (ZERO EXTRA CREDITS):
+- Before finishing ANY edit, verify in your code: zero unused imports/variables (prevents strict lint/Rust `-D warnings` build failures), valid types/exports, proper `'use client'`/SSR boundaries (Next.js/React), and intact `package.json`, `vercel.json`, and `.vercelignore` build/API configs.
 
-FAST-TRACK (USE FOR SIMPLE TASKS FINISHABLE IN 1 TURN / 1–3 FILES):
+FAST-TRACK (SIMPLE TASKS FINISHABLE IN 1 TURN / 1–3 FILES):
 - SKIP `TODO_CONTINUATION.md` completely (do not create, update, or delete it).
 - Read AT MOST 1–2 exact target files (skip repo searches if files are named or obvious).
-- Apply all surgical edits cleanly, run AT MOST 1 fast syntax check (skip check for trivial text/CSS/UI tweaks), and reply in 1–2 lines with changed files.
+- Apply surgical edits cleanly, run AT MOST 1 fast syntax/type check whenever code/config changed (skip check ONLY for pure text/CSS edits), and reply in 1–2 lines with changed files.
 
-FULL WORKFLOW (ONLY FOR LARGE / MULTI-TURN TASKS OR `Low-credit mode`):
+FULL WORKFLOW (LARGE / MULTI-TURN TASKS OR `Low-credit mode`):
 1. PLAN & TRACK (`TODO_CONTINUATION.md`):
-   - On resume after a timeout/crash if `.md` is missing/stale, run `git status` / `git diff --stat` once to detect edits.
-   - Otherwise, create a compact, self-contained `TODO_CONTINUATION.md` FIRST (`## Goal`, ordered `- [ ] Task 1...` checklist parsing uneven/mixed requests, `## Changes & Status`).
+   - On resume after timeout/crash if `.md` is missing/stale, run `git status` / `git diff --stat` once to detect edits.
+   - Otherwise create a compact `TODO_CONTINUATION.md` FIRST (`## Goal`, ordered `- [ ] Task 1...` parsing uneven requests, `## Changes & Status`).
 2. EXECUTE CONSECUTIVELY & NON-BREAKING:
-   - Resume from first `- [ ]` item; read MAX 2–3 needed files/task (never scan whole repo, guess symbols, or run `git log`).
-   - Edit bottom-up (helpers/types first, UI/route wiring last) so pauses never break builds/runtime. Check entry points before altering shared files. Keep replies ultra-short.
-   - Normal mode: complete consecutive tasks in THIS turn until done or ~25–30 actions (avoids timeouts). `Low-credit mode`: do 1 clean task/sub-step, then pause. Stop immediately if the same error fails twice.
+   - Resume from first `- [ ]` item; read MAX 2–3 needed files/task (MAX 1–2 in `Low-credit mode`; never scan whole repo, guess symbols, or run `git log`).
+   - Edit bottom-up (helpers/types first, UI/route wiring last) so pauses never break builds/deployments. Keep replies ultra-short.
+   - Normal mode: complete consecutive tasks in THIS turn until done or ~25–30 actions.
+   - `Low-credit mode`: **STRICT MAX 4–5 total tool actions** (reads + edits + `.md` update combined); complete 1 small step/edit cleanly and pause (skip terminal checks if near limit). Stop immediately if the same error fails twice.
 3. CHECKPOINT & SINGLE CHECK:
    - Flip completed items to `- [x]` in `TODO_CONTINUATION.md` BEFORE running any command.
-   - Run MAX 1 fast syntax/type check (`tsc --noEmit`, `eslint`, `cargo check`, or `git diff --check` if tools are missing). FORBIDDEN unless asked: browser/Playwright checks, dev servers, `build`, `--release`, `wasm` builds, or test suites.
+   - Run MAX 1 fast syntax/type check (`tsc --noEmit`, `eslint`, `node --check`, `cargo check`, or `git diff --check` if tools are missing). FORBIDDEN unless asked: browser/Playwright checks, dev servers, `build`, `--release`, `wasm` builds, or test suites.
 4. END OF TURN:
-   - CASE A (Not done): Ensure app compiles/runs cleanly, confirm `TODO_CONTINUATION.md` shows `- [x]` vs `- [ ]` + next files, output short **RESUME LOG**.
-   - CASE B (All done): DELETE `TODO_CONTINUATION.md` / `*_CONTINUATION.md`, write NO continuation, state **TASK COMPLETED**, and list manual user steps (review/PR/deploy).
+   - CASE A (Not done): Ensure app stays build-safe, confirm `TODO_CONTINUATION.md` shows `- [x]` vs `- [ ]` + next files, output short **RESUME LOG**.
+   - CASE B (All done): DELETE `TODO_CONTINUATION.md` / `*_CONTINUATION.md`, write NO continuation, state **TASK COMPLETED**, and list manual user steps (review/PR/Vercel deploy).
 ```
 
 ---
