@@ -251,7 +251,7 @@
   display: flex;
   flex-direction: column;
   gap: 8px;
-  max-height: 210px;
+  max-height: 240px;
   overflow-y: auto;
   margin-bottom: 8px;
 }
@@ -259,6 +259,22 @@
 .dvm-preview-list:empty {
   display: none;
   margin-bottom: 0;
+}
+
+.dvm-preview-item {
+  display: flex;
+  flex-direction: column;
+  gap: 3px;
+}
+
+.dvm-item-name {
+  font-size: 11px;
+  font-weight: 500;
+  color: #949ba4;
+  padding-left: 14px;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
 }
 
 .dvm-preview-pill {
@@ -427,6 +443,58 @@
   display: flex;
   justify-content: flex-end;
   align-items: center;
+}
+
+/* Drag-and-drop file upload overlay */
+.dvm-drop-overlay {
+  position: absolute;
+  inset: 0;
+  z-index: 9;
+  background: rgba(30, 31, 34, 0.88);
+  display: none;
+  align-items: center;
+  justify-content: center;
+  padding: 18px;
+  box-sizing: border-box;
+  pointer-events: none;
+}
+
+.dvm-drop-overlay.visible {
+  display: flex;
+}
+
+.dvm-drop-box {
+  width: 100%;
+  height: 100%;
+  border: 2px dashed #5865f2;
+  border-radius: 8px;
+  background: rgba(88, 101, 242, 0.1);
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  text-align: center;
+  padding: 20px;
+  box-sizing: border-box;
+}
+
+.dvm-drop-icon {
+  width: 36px;
+  height: 36px;
+  fill: #9aa4ff;
+  margin-bottom: 10px;
+}
+
+.dvm-drop-title {
+  font-size: 15px;
+  font-weight: 700;
+  color: #f2f3f5;
+  margin-bottom: 4px;
+}
+
+.dvm-drop-sub {
+  font-size: 12px;
+  color: #b5bac1;
 }
 
 /* Unsaved audio exit confirmation overlay */

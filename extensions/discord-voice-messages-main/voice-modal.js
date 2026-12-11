@@ -15,6 +15,7 @@
   let isPaused = false;
   let isPreparing = false;
   let uploadBatchSeq = 0;
+  let fileDragDepth = 0;
   let recordingMode = "new"; // "new" | "continue"
   let recordingPriorSecs = 0;
   let latestRawLevel = 0;
@@ -37,7 +38,7 @@
   let canvasH = 0;
 
   // Batch queue of ready voice messages:
-  // [{ id, oggBytes, durationSecs, exactSamples, waveformBase64, previewBars, opusPackets, rmsWindows, previewUrl }]
+  // [{ id, label, oggBytes, durationSecs, exactSamples, waveformBase64, previewBars, opusPackets, rmsWindows, previewUrl }]
   let queuedVoices = [];
   let voiceItemSeq = 0;
   let draggedVoiceId = null;
@@ -45,6 +46,11 @@
   let previewAudio = null;
   let activeReply = null; // { messageId, channelId, guildId, authorName, contentPreview, mentionAuthor }
   let exitWarningOpen = false;
+
+  const naturalFileCollator = new Intl.Collator(undefined, {
+    numeric: true,
+    sensitivity: "base"
+  });
 
   const backdrop = document.createElement("div");
   backdrop.id = "dvm-modal-backdrop";
@@ -94,6 +100,16 @@
         <button class="dvm-btn" id="dvm-send-btn" disabled>Send</button>
       </div>
 
+      <div class="dvm-drop-overlay" id="dvm-drop-overlay" aria-hidden="true">
+        <div class="dvm-drop-box">
+          <svg class="dvm-drop-icon" viewBox="0 0 24 24" aria-hidden="true">
+            <path d="M19.35 10.04A7.49 7.49 0 0 0 12 4C9.11 4 6.6 5.64 5.35 8.04A5.994 5.994 0 0 0 0 14c0 3.31 2.69 6 6 6h13c2.76 0 5-2.24 5-5 0-2.64-2.05-4.78-4.65-4.96zM14 13v4h-4v-4H7l5-5 5 5h-3z"/>
+          </svg>
+          <div class="dvm-drop-title">Drop audio file(s) to upload</div>
+          <div class="dvm-drop-sub">Multiple files are queued in natural filename order</div>
+        </div>
+      </div>
+
       <div class="dvm-exit-warning-overlay" id="dvm-exit-warning" role="alertdialog" aria-modal="true" aria-labelledby="dvm-exit-warning-title">
         <div class="dvm-exit-warning-card">
           <h3 class="dvm-exit-warning-title" id="dvm-exit-warning-title">Discard recorded audio?</h3>
@@ -113,6 +129,7 @@
   const replyAuthorEl = backdrop.querySelector("#dvm-reply-author");
   const replySnippetEl = backdrop.querySelector("#dvm-reply-snippet");
   const replyCancelBtn = backdrop.querySelector("#dvm-reply-cancel");
+  const dropOverlayEl = backdrop.querySelector("#dvm-drop-overlay");
   const exitWarningEl = backdrop.querySelector("#dvm-exit-warning");
   const exitKeepBtn = backdrop.querySelector("#dvm-exit-keep-btn");
   const exitDiscardBtn = backdrop.querySelector("#dvm-exit-discard-btn");
@@ -420,6 +437,17 @@
 
     for (let i = 0; i < count; i++) {
       const item = queuedVoices[i];
+      const itemWrap = document.createElement("div");
+      itemWrap.className = "dvm-preview-item";
+
+      if (item.label) {
+        const nameEl = document.createElement("div");
+        nameEl.className = "dvm-item-name";
+        nameEl.textContent = item.label;
+        nameEl.title = item.label;
+        itemWrap.appendChild(nameEl);
+      }
+
       const row = document.createElement("div");
       row.className = "dvm-preview-pill";
       row.dataset.voiceId = String(item.id);
@@ -536,7 +564,8 @@
       removeBtn.addEventListener("click", () => removeQueuedVoice(item.id));
       row.appendChild(removeBtn);
 
-      previewListEl.appendChild(row);
+      itemWrap.appendChild(row);
+      previewListEl.appendChild(itemWrap);
     }
 
     if (backdrop.classList.contains("open")) {
@@ -671,22 +700,23 @@
     renderPreviewList();
   }
 
-  function addQueuedVoice(voiceObj) {
+  function addQueuedVoice(voiceObj, label = "") {
     const blob = new Blob([voiceObj.oggBytes], { type: "audio/ogg" });
     const previewUrl = URL.createObjectURL(blob);
     queuedVoices.push({
       ...voiceObj,
       id: ++voiceItemSeq,
+      label,
       previewUrl
     });
     renderPreviewList();
     previewListEl.scrollTop = previewListEl.scrollHeight;
   }
 
-  function replaceLastQueuedVoice(voiceObj) {
+  function replaceLastQueuedVoice(voiceObj, label = "") {
     const last = queuedVoices[queuedVoices.length - 1];
     if (!last) {
-      addQueuedVoice(voiceObj);
+      addQueuedVoice(voiceObj, label);
       return;
     }
     if (activePreviewId === last.id) {
@@ -700,15 +730,27 @@
     queuedVoices[queuedVoices.length - 1] = {
       ...voiceObj,
       id: last.id,
+      label: label || last.label || "",
       previewUrl
     };
     renderPreviewList();
     previewListEl.scrollTop = previewListEl.scrollHeight;
   }
 
+  function sortFilesNaturally(files) {
+    if (files.length <= 1) return files;
+    return files.slice().sort((a, b) => {
+      const byName = naturalFileCollator.compare(a.name || "", b.name || "");
+      if (byName !== 0) return byName;
+      return (a.lastModified || 0) - (b.lastModified || 0);
+    });
+  }
+
   async function prepareFilesInOrder(fileList) {
-    const files = Array.from(fileList || []);
-    if (files.length === 0) return;
+    const rawFiles = Array.from(fileList || []);
+    if (rawFiles.length === 0) return;
+
+    const files = sortFilesNaturally(rawFiles);
 
     hideExitWarning();
     const myBatchSeq = ++uploadBatchSeq;
@@ -733,7 +775,7 @@
           if (myBatchSeq !== uploadBatchSeq || !backdrop.classList.contains("open")) {
             return;
           }
-          addQueuedVoice(result);
+          addQueuedVoice(result, file.name);
         } catch (err) {
           errors.push(`${file.name}: ${err.message}`);
         }
@@ -858,6 +900,7 @@
 
   async function startRecording(mode = "new") {
     hideExitWarning();
+    hideDropOverlay();
     stopPreviewPlayback(true);
     const isContinue = mode === "continue" && queuedVoices.length > 0;
     recordingMode = isContinue ? "continue" : "new";
@@ -1041,9 +1084,9 @@
       if (modeAtStop === "continue" && queuedVoices.length > 0) {
         const lastVoice = queuedVoices[queuedVoices.length - 1];
         const combined = window.DvmAudio.concatVoiceMessages([lastVoice, segment]);
-        replaceLastQueuedVoice(combined);
+        replaceLastQueuedVoice(combined, lastVoice.label);
       } else {
-        addQueuedVoice(segment);
+        addQueuedVoice(segment, "Recording");
       }
       setStatus("");
     } catch (err) {
@@ -1118,6 +1161,45 @@
     exitWarningEl.classList.remove("visible");
   }
 
+  function showDropOverlay() {
+    dropOverlayEl.classList.add("visible");
+  }
+
+  function hideDropOverlay() {
+    fileDragDepth = 0;
+    dropOverlayEl.classList.remove("visible");
+  }
+
+  function isFileDragEvent(e) {
+    if (draggedVoiceId !== null) return false;
+    const dt = e.dataTransfer;
+    if (!dt) return false;
+    if (dt.types) {
+      for (let i = 0; i < dt.types.length; i++) {
+        if (dt.types[i] === "Files") return true;
+      }
+    }
+    return Boolean(dt.files && dt.files.length > 0);
+  }
+
+  function extractDroppedFiles(dataTransfer) {
+    if (!dataTransfer) return [];
+    const items = dataTransfer.items;
+    if (items && items.length > 0) {
+      const files = [];
+      for (let i = 0; i < items.length; i++) {
+        const item = items[i];
+        if (item.kind !== "file") continue;
+        const entry = typeof item.webkitGetAsEntry === "function" ? item.webkitGetAsEntry() : null;
+        if (entry && entry.isDirectory) continue;
+        const file = item.getAsFile();
+        if (file) files.push(file);
+      }
+      return files;
+    }
+    return Array.from(dataTransfer.files || []);
+  }
+
   function requestCloseModal() {
     if (!hasUnsavedAudio()) {
       closeModal();
@@ -1132,6 +1214,7 @@
 
   function openModal() {
     hideExitWarning();
+    hideDropOverlay();
     backdrop.classList.add("open");
     renderPreviewList();
     if (!isRecording) {
@@ -1145,6 +1228,7 @@
 
   function closeModal() {
     hideExitWarning();
+    hideDropOverlay();
     uploadBatchSeq++;
     isPreparing = false;
     if (isRecording) {
@@ -1204,6 +1288,58 @@
     if (e.target === backdrop) {
       requestCloseModal();
     }
+  });
+
+  backdrop.addEventListener("dragenter", (e) => {
+    if (!backdrop.classList.contains("open") || !isFileDragEvent(e)) return;
+    e.preventDefault();
+    e.stopPropagation();
+    fileDragDepth++;
+    if (!isRecording && !isPreparing) {
+      showDropOverlay();
+    }
+  });
+
+  backdrop.addEventListener("dragover", (e) => {
+    if (!backdrop.classList.contains("open") || !isFileDragEvent(e)) return;
+    e.preventDefault();
+    e.stopPropagation();
+    if (e.dataTransfer) {
+      e.dataTransfer.dropEffect = isRecording || isPreparing ? "none" : "copy";
+    }
+    if (!isRecording && !isPreparing && !dropOverlayEl.classList.contains("visible")) {
+      showDropOverlay();
+    }
+  });
+
+  backdrop.addEventListener("dragleave", (e) => {
+    if (!backdrop.classList.contains("open") || !isFileDragEvent(e)) return;
+    e.preventDefault();
+    e.stopPropagation();
+    fileDragDepth = Math.max(0, fileDragDepth - 1);
+    if (fileDragDepth === 0) {
+      hideDropOverlay();
+    }
+  });
+
+  backdrop.addEventListener("drop", async (e) => {
+    if (!backdrop.classList.contains("open") || !isFileDragEvent(e)) return;
+    e.preventDefault();
+    e.stopPropagation();
+    hideDropOverlay();
+
+    if (isRecording) {
+      setStatus("Stop recording before dropping audio files.", true);
+      return;
+    }
+    if (isPreparing) return;
+
+    const files = extractDroppedFiles(e.dataTransfer);
+    if (files.length === 0) {
+      setStatus("Please drop audio files (folders are not supported).", true);
+      return;
+    }
+    await prepareFilesInOrder(files);
   });
 
   backdrop.querySelector("#dvm-close-x").addEventListener("click", requestCloseModal);
