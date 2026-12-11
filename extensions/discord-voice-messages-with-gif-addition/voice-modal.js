@@ -13,6 +13,8 @@
 
   let isRecording = false;
   let isPaused = false;
+  let isPreparing = false;
+  let uploadBatchSeq = 0;
   let recordingMode = "new"; // "new" | "continue"
   let recordingPriorSecs = 0;
   let latestRawLevel = 0;
@@ -66,8 +68,8 @@
           <button class="dvm-btn" id="dvm-rec-btn">Start recording</button>
           <button class="dvm-btn continue" id="dvm-continue-btn" style="display:none;">Continue recording</button>
           <button class="dvm-btn pause" id="dvm-pause-btn" style="display:none;">Pause</button>
-          <button class="dvm-btn" id="dvm-upload-btn">Upload File</button>
-          <input type="file" id="dvm-file-input" accept="audio/*" style="display:none" />
+          <button class="dvm-btn" id="dvm-upload-btn">Upload File(s)</button>
+          <input type="file" id="dvm-file-input" accept="audio/*" multiple style="display:none" />
         </div>
 
         <div class="dvm-preview-header">
@@ -561,7 +563,11 @@
 
     continueBtn.style.display = hasAudio && !isRecording ? "inline-block" : "none";
     resetBtn.style.display = hasAudio && !isRecording ? "inline-block" : "none";
-    sendBtn.disabled = !hasAudio || isRecording;
+    recBtn.disabled = isPreparing;
+    continueBtn.disabled = isPreparing;
+    uploadBtn.disabled = isRecording || isPreparing;
+    resetBtn.disabled = isPreparing;
+    sendBtn.disabled = !hasAudio || isRecording || isPreparing;
     sendBtn.textContent = count > 1 ? `Send (${count})` : "Send";
   }
 
@@ -700,17 +706,53 @@
     previewListEl.scrollTop = previewListEl.scrollHeight;
   }
 
-  async function prepareFromArrayBuffer(arrayBuffer, label = "Audio") {
+  async function prepareFilesInOrder(fileList) {
+    const files = Array.from(fileList || []);
+    if (files.length === 0) return;
+
     hideExitWarning();
-    setStatus(`Preparing ${label}...`);
-    sendBtn.disabled = true;
+    const myBatchSeq = ++uploadBatchSeq;
+    isPreparing = true;
+    updateActionButtonsState();
+
+    const errors = [];
     try {
-      const result = await window.DvmAudio.convertArrayBufferToVoiceMessage(arrayBuffer);
-      addQueuedVoice(result);
+      for (let i = 0; i < files.length; i++) {
+        if (myBatchSeq !== uploadBatchSeq || !backdrop.classList.contains("open")) {
+          return;
+        }
+        const file = files[i];
+        const prefix = files.length > 1 ? `(${i + 1}/${files.length}) ` : "";
+        setStatus(`Preparing ${prefix}${file.name}...`);
+        try {
+          const buf = await file.arrayBuffer();
+          if (myBatchSeq !== uploadBatchSeq || !backdrop.classList.contains("open")) {
+            return;
+          }
+          const result = await window.DvmAudio.convertArrayBufferToVoiceMessage(buf);
+          if (myBatchSeq !== uploadBatchSeq || !backdrop.classList.contains("open")) {
+            return;
+          }
+          addQueuedVoice(result);
+        } catch (err) {
+          errors.push(`${file.name}: ${err.message}`);
+        }
+      }
+    } finally {
+      if (myBatchSeq === uploadBatchSeq) {
+        isPreparing = false;
+        updateActionButtonsState();
+      }
+    }
+
+    if (myBatchSeq !== uploadBatchSeq || !backdrop.classList.contains("open")) {
+      return;
+    }
+
+    if (errors.length > 0) {
+      setStatus(errors.join(" | "), true);
+    } else {
       setStatus("");
-    } catch (err) {
-      updateActionButtonsState();
-      setStatus(err.message, true);
     }
   }
 
@@ -776,7 +818,7 @@
       pauseBtn.style.display = "none";
       pauseBtn.textContent = "Pause";
       pauseBtn.classList.add("pause");
-      uploadBtn.disabled = false;
+      uploadBtn.disabled = isPreparing;
       recDot.className = "dvm-rec-dot";
       if (micBtn) micBtn.classList.remove("recording");
     }
@@ -1062,7 +1104,7 @@
   }
 
   function hasUnsavedAudio() {
-    return isRecording || queuedVoices.length > 0;
+    return isRecording || isPreparing || queuedVoices.length > 0;
   }
 
   function showExitWarning() {
@@ -1103,6 +1145,8 @@
 
   function closeModal() {
     hideExitWarning();
+    uploadBatchSeq++;
+    isPreparing = false;
     if (isRecording) {
       stopRecording(true);
     } else {
@@ -1112,6 +1156,7 @@
     backdrop.classList.remove("open");
     setActiveReply(null);
     setStatus("");
+    updateActionButtonsState();
   }
 
   window.addEventListener("resize", () => {
@@ -1174,12 +1219,14 @@
 
   recBtn.addEventListener("click", () => {
     hideExitWarning();
+    if (isPreparing) return;
     if (!isRecording) startRecording("new");
     else stopRecording(false);
   });
 
   continueBtn.addEventListener("click", () => {
     hideExitWarning();
+    if (isPreparing) return;
     if (!isRecording && queuedVoices.length > 0) {
       startRecording("continue");
     }
@@ -1193,22 +1240,22 @@
 
   uploadBtn.addEventListener("click", () => {
     hideExitWarning();
+    if (isRecording || isPreparing) return;
     fileInput.click();
   });
 
   resetBtn.addEventListener("click", () => {
     hideExitWarning();
-    if (isRecording) return;
+    if (isRecording || isPreparing) return;
     clearAllQueuedVoices();
     setStatus("");
   });
 
   fileInput.addEventListener("change", async () => {
-    const file = fileInput.files && fileInput.files[0];
-    if (!file) return;
-    const buf = await file.arrayBuffer();
-    await prepareFromArrayBuffer(buf, file.name);
+    const files = Array.from(fileInput.files || []);
     fileInput.value = "";
+    if (files.length === 0) return;
+    await prepareFilesInOrder(files);
   });
 
   let sendSeq = 0;
@@ -1422,7 +1469,7 @@
   }
 
   sendBtn.addEventListener("click", () => {
-    if (queuedVoices.length === 0 || isRecording) return;
+    if (queuedVoices.length === 0 || isRecording || isPreparing) return;
     hideExitWarning();
 
     const batch = queuedVoices.slice();
@@ -1518,14 +1565,8 @@
   });
 
   // Inject mic button into Discord's chat input bar
-  let cachedMicBtn = null;
   function injectChatMicButton() {
-    if (cachedMicBtn && cachedMicBtn.isConnected) return;
-    const existing = document.getElementById("dvm-chat-mic-btn");
-    if (existing) {
-      cachedMicBtn = existing;
-      return;
-    }
+    if (document.getElementById("dvm-chat-mic-btn")) return;
     const buttonsBar =
       document.querySelector('form [class*="buttons_"]') ||
       document.querySelector('[class*="channelTextArea_"] [class*="buttons_"]');
@@ -1545,18 +1586,18 @@
       openModal();
     });
     buttonsBar.prepend(btn);
-    cachedMicBtn = btn;
   }
 
   injectChatMicButton();
 
-  let injectTimer = null;
+  let injectScheduled = false;
   const chatObserver = new MutationObserver(() => {
-    if ((cachedMicBtn && cachedMicBtn.isConnected) || injectTimer) return;
-    injectTimer = setTimeout(() => {
-      injectTimer = null;
+    if (injectScheduled || document.getElementById("dvm-chat-mic-btn")) return;
+    injectScheduled = true;
+    requestAnimationFrame(() => {
+      injectScheduled = false;
       injectChatMicButton();
-    }, 250);
+    });
   });
   chatObserver.observe(document.body, { childList: true, subtree: true });
 })();
