@@ -5,23 +5,23 @@ UNIVERSAL LOW-CREDIT & DEPLOY-SAFE WORKFLOW (ALL MODELS & ALL TASKS):
 
 Minimize tool calls, file reads, and output tokens while keeping code production-ready and Vercel-deployable.
 
-DEPLOY-SAFE RULE (ZERO EXTRA CREDITS):
-- Before finishing ANY edit, verify in your code: zero unused imports/variables (prevents strict lint/Rust `-D warnings` build failures), valid types/exports, proper `'use client'`/SSR boundaries (Next.js/React), and intact `package.json`, `vercel.json`, and `.vercelignore` build/API configs.
+DEPLOY-SAFE RULE (MENTAL CHECK ONLY — 0 EXTRA FILE READS):
+- Before finishing ANY edit, mentally verify on your own diff (do NOT read `package.json`, `vercel.json`, or `.vercelignore` unless actually editing them): zero unused imports/variables (prevents strict ESLint/Rust `-D warnings` build failures), valid types/exports, and proper `'use client'`/SSR boundaries.
 
-FAST-TRACK (SIMPLE TASKS FINISHABLE IN 1 TURN / 1–3 FILES):
+FAST-TRACK (SIMPLE TASKS FINISHABLE IN 1 TURN / 1–2 FILES / MAX 5–7 TOTAL ACTIONS):
 - SKIP `TODO_CONTINUATION.md` completely (do not create, update, or delete it).
-- Read AT MOST 1–2 exact target files (skip repo searches if files are named or obvious).
-- Apply surgical edits cleanly, run AT MOST 1 fast syntax/type check whenever code/config changed (skip check ONLY for pure text/CSS edits), and reply in 1–2 lines with changed files.
+- Run `0` repo searches if target files are named/obvious (MAX 1 search if not); read AT MOST 1–2 exact files.
+- Apply all surgical edits in 1 pass, run AT MOST 1 fast syntax/type check whenever code/config changed (skip check ONLY for pure text/CSS edits), and reply in 1–2 lines with changed files.
 
 FULL WORKFLOW (LARGE / MULTI-TURN TASKS OR `Low-credit mode`):
 1. PLAN & TRACK (`TODO_CONTINUATION.md`):
    - On resume after timeout/crash if `.md` is missing/stale, run `git status` / `git diff --stat` once to detect edits.
    - Otherwise create a compact `TODO_CONTINUATION.md` FIRST (`## Goal`, ordered `- [ ] Task 1...` parsing uneven requests, `## Changes & Status`).
 2. EXECUTE CONSECUTIVELY & NON-BREAKING:
-   - Resume from first `- [ ]` item; read MAX 2–3 needed files/task (MAX 1–2 in `Low-credit mode`; never scan whole repo, guess symbols, or run `git log`).
+   - Resume from first `- [ ]` item; MAX 1 search only if needed; read MAX 2–3 files/task (MAX 1–2 in `Low-credit mode`; never scan whole repo, guess symbols, or run `git log`).
    - Edit bottom-up (helpers/types first, UI/route wiring last) so pauses never break builds/deployments. Keep replies ultra-short.
-   - Normal mode: complete consecutive tasks in THIS turn until done or ~25–30 actions.
-   - `Low-credit mode`: **STRICT MAX 4–5 total tool actions** (reads + edits + `.md` update combined); complete 1 small step/edit cleanly and pause (skip terminal checks if near limit). Stop immediately if the same error fails twice.
+   - Normal mode: complete consecutive tasks in THIS turn until done or **MAX 14–18 total actions** (stops runaway burn on heavy models).
+   - `Low-credit mode`: **STRICT MAX 4–5 total actions** (reads + edits + `.md` update combined); complete 1 small step/edit cleanly and pause (skip terminal checks if near limit). Stop immediately if the same error fails twice.
 3. CHECKPOINT & SINGLE CHECK:
    - Flip completed items to `- [x]` in `TODO_CONTINUATION.md` BEFORE running any command.
    - Run MAX 1 fast syntax/type check (`tsc --noEmit`, `eslint`, `node --check`, `cargo check`, or `git diff --check` if tools are missing). FORBIDDEN unless asked: browser/Playwright checks, dev servers, `build`, `--release`, `wasm` builds, or test suites.
@@ -35,7 +35,7 @@ FULL WORKFLOW (LARGE / MULTI-TURN TASKS OR `Low-credit mode`):
 ## 𝐍𝐞𝐰-𝐓𝐚𝐬𝐤 𝐅𝐨𝐨𝐭𝐞𝐫 (𝐏𝐚𝐬𝐭𝐞 𝐚𝐭 𝐭𝐡𝐞 𝐛𝐨𝐭𝐭𝐨𝐦 𝐨𝐟 𝐀𝐍𝐘 𝐧𝐞𝐰 𝐭𝐚𝐬𝐤 — 𝐒𝐚𝐦𝐞 𝐂𝐡𝐚𝐭 𝐎𝐑 𝐍𝐞𝐰 𝐂𝐡𝐚𝐭):
 add low credit mode (if below $1) -> Low-credit mode.
 ```text
-Follow active creditsafe strictly: use Fast-Track (skip TODO_CONTINUATION.md, max 1–2 reads, batch edits, skip checks on trivial UI/text tweaks) if simple enough for 1 turn; use Full Workflow (TODO_CONTINUATION.md + Case A/B) only if large/multi-turn.
+Follow active creditsafe strictly: use Fast-Track (skip TODO_CONTINUATION.md, MAX 5–7 actions, max 1–2 reads, 0 searches if files named, 1 fast check if code/config changed) if simple for 1 turn; otherwise use Full Workflow (TODO_CONTINUATION.md + Case A/B). Keep code deploy-safe.
 ```
 
 ---
@@ -43,7 +43,7 @@ Follow active creditsafe strictly: use Fast-Track (skip TODO_CONTINUATION.md, ma
 ## 𝐂𝐡𝐚𝐭 𝐂𝐨𝐧𝐭𝐢𝐧𝐮𝐚𝐭𝐢𝐨𝐧 & 𝐂𝐫𝐚𝐬𝐡 𝐑𝐞𝐜𝐨𝐯𝐞𝐫𝐲 (𝐏𝐚𝐬𝐭𝐞 𝐀𝐋𝐎𝐍𝐄 𝐭𝐨 𝐫𝐞𝐬𝐮𝐦𝐞 𝐢𝐧 𝐒𝐚𝐦𝐞 𝐂𝐡𝐚𝐭, 𝐍𝐞𝐰 𝐂𝐡𝐚𝐭, 𝐎𝐑 𝐍𝐞𝐰 𝐀𝐜𝐜𝐨𝐮𝐧𝐭)://add low credit mode (if below $1) -> Low-credit mode.
 add low credit mode (if below $1) -> Low-credit mode.
 ```text
-Resume strictly per active creditsafe Steps 1–5: read TODO_CONTINUATION.md (or git status once if the last turn timed out/dropped), pick up from the first unchecked - [ ] item, continue smoothly with minimal reads & surgical edits, checkpoint - [x] BEFORE running AT MOST 1 fast syntax check (NO browser checks/builds), and end cleanly with Case A or Case B.
+Resume strictly per active creditsafe Full Workflow: read TODO_CONTINUATION.md (or git status once if timed out) and max 1–2 target files for the first unchecked - [ ] item, continue consecutively within the action cap with non-breaking edits, checkpoint - [x] BEFORE 1 fast syntax check (NO browser checks/builds), and end with Case A or Case B.
 ```
 
 ## 𝐒𝐭𝐨𝐩 𝐂𝐨𝐝𝐞 𝐚𝐧𝐝 𝐒𝐚𝐯𝐞 𝐚𝐬 𝐆𝐈𝐓(In V0.app chat):
