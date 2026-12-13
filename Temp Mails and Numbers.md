@@ -22,7 +22,7 @@ https://texttool.io/random-email-generator/ (TO GENERATE THE USERNAME TYPO)
 # <span style="font-size: 35px;">***Temp Phone Numbers***</span> 
 
 https://temp-number.com/temporary-numbers?new24=1  
-https://www.dogesms.com/  
+https://www.dogesms.com/freesms    
 https://temporarynumber.com/en  
 https://smsfast.com/free-numbers  
 https://receivesms.co/  
