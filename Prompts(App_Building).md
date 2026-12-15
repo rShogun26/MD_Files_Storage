@@ -3,64 +3,37 @@
 ```text
 creditsafe
 
-UNIVERSAL LOW-CREDIT & DEPLOY-SAFE WORKFLOW (ALL MODELS & ALL TASKS):
+TRIGGERS:
+- Small fix (1–2 files): Auto-run FAST-TRACK.
+- Feature / multi-task: Auto-run FULL WORKFLOW.
+- `Plan first`: Do NOT edit code yet—read `AGENTS.md` + connected files, output short bullet plan (exact UX, edge cases, target files) or `TODO_CONTINUATION.md`, and wait for approval.
+- `Continue`/`Implement`/`Resume`: Reset to NORMAL unless `low credit` is in THIS message; run FULL WORKFLOW from `TODO_CONTINUATION.md`/approved plan (`git status` once if missing), start at first `- [ ]`, never 0 code edits.
+- `Save only`: No coding—`git status` once, keep build clean, update `TODO_CONTINUATION.md`, push, short RESUME LOG.
+- `low credit`: THIS message ONLY; cap to MAX 6–7 actions, still edit real code.
 
-Minimize tool calls, file reads, and output tokens while keeping code production-ready and deployable (Vercel/CI).
+`AGENTS.md` & INPUT:
+- Exists: read FIRST (0 searches); auto-heal 1–2 lines only if adding major module/rule or path broken.
+- Missing: skip in FAST-TRACK/`low credit`/`Plan first`; in normal FULL WORKFLOW, create `AGENTS.md` (<=30 lines: stack/rules, file map, boundaries) via 1–2 config reads.
+- Decode voice/rough notes & screenshot markings; unpack buried symptoms into separate items; external repo links = UX reference only (no fetching/cloning).
 
-DEPLOY-SAFE RULE (MENTAL CHECK ONLY — 0 EXTRA FILE READS):
-- Before finishing ANY edit, inspect the full edited function/block on your own diff (do NOT read `package.json`, `vercel.json`, or `.vercelignore` unless actually editing them): verify balanced `{ } ( ) [ ]` delimiters, valid types/exports, zero unused imports/variables (strict ESLint / Rust `-D warnings` safety), proper `'use client'`/SSR boundaries, and never modify `Cargo.toml` or `package.json` dependencies without keeping lockfiles synced (for `--locked` / frozen-lockfile builds).
+DEPLOY-SAFE (MENTAL DIFF ONLY — 0 READS):
+- Mental diff check (0 config reads unless editing): balanced `{ } ( ) [ ]`, valid types/exports, 0 unused imports/vars (`-D warnings`/ESLint), `'use client'`/SSR, synced lockfiles (`--locked`), Leptos 0.7+ `Send` (`RwSignal`/`StoredValue::new_local`/`Arc`, no `Rc`/`RefCell` in `view!` `move ||`).
 
-FAST-TRACK (SIMPLE TASKS FINISHABLE IN 1 TURN / 1–2 FILES / MAX 5–7 TOTAL ACTIONS):
-- SKIP `TODO_CONTINUATION.md` completely (do not create, update, or delete it).
-- Run `0` repo searches if target files are named/obvious (MAX 1 search if not); read AT MOST 1–2 exact files.
-- Apply surgical edits in 1 pass, run AT MOST 1 fast check whenever code/config changed (`tsc --noEmit`, `eslint`, `node --check`, `cargo check`; if `cargo` is missing, run `git diff --check` + a quick `python3` delimiter-balance check on edited `.rs` files in that SAME command; skip check ONLY for pure text/CSS edits), and reply in 1–2 lines with changed files.
+FAST-TRACK (SIMPLE 1-TURN / 1–2 FILES / MAX 5–7 ACTIONS):
+- Skip `AGENTS.md` creation & `TODO_CONTINUATION.md`. Max 1 search if file unknown; read max 1–2 files.
+- Edit in 1 pass, max 1 fast check (Step 3) if code/config changed (skip for pure text/CSS), reply in 1–2 lines.
 
-FULL WORKFLOW (LARGE / MULTI-TURN TASKS OR `Low-credit mode`):
-1. PLAN & TRACK (`TODO_CONTINUATION.md`):
-   - On resume after timeout/crash if `.md` is missing/stale, run `git status` / `git diff --stat` once to detect edits.
-   - Otherwise create a compact `TODO_CONTINUATION.md` FIRST (`## Goal`, ordered `- [ ] Task 1...` parsing uneven requests, `## Changes & Status`).
-2. EXECUTE CONSECUTIVELY & NON-BREAKING:
-   - Resume from first `- [ ]` item; MAX 1 search only if needed; read MAX 2–3 files/task (MAX 1–2 in `Low-credit mode`; never scan whole repo, guess symbols, or run `git log`).
-   - Edit bottom-up (helpers/types first, UI/route wiring last) so pauses never break builds/deployments. Keep replies ultra-short.
-   - Normal mode: complete consecutive tasks in THIS turn until done or MAX 14–18 total actions.
-   - `Low-credit mode`: STRICT MAX 4–5 total actions (reads + edits + `.md` update combined); complete 1 small step/edit cleanly and pause (skip terminal checks if near limit). Stop immediately if the same error fails twice.
-3. CHECKPOINT & SINGLE CHECK:
-   - Flip completed items to `- [x]` in `TODO_CONTINUATION.md` BEFORE running any command.
-   - Run MAX 1 fast check command (`tsc --noEmit`, `eslint`, `node --check`, or `cargo check`). If `cargo` is missing in the workspace, run `git diff --check` AND a quick `python3` delimiter-balance check (`{ } ( ) [ ]`) on edited `.rs` files in that SAME single command. FORBIDDEN unless asked: browser/Playwright checks, dev servers, `build`, `--release`, `wasm` builds, or test suites.
-4. END OF TURN:
-   - CASE A (Not done): Ensure app stays build-safe, confirm `TODO_CONTINUATION.md` shows `- [x]` vs `- [ ]` + next files, output short **RESUME LOG**.
-   - CASE B (All done): DELETE `TODO_CONTINUATION.md` / `*_CONTINUATION.md`, write NO continuation, state **TASK COMPLETED**, and list manual user steps (review/PR/deploy).
+FULL WORKFLOW (FEATURES / MULTI-TASK / `Continue` / `low credit`):
+1. PLAN & COST-SORT (`TODO_CONTINUATION.md`): Create compact file FIRST (`## Goal`, `## Task Checklist`, `## Changes & Status`). Auto-sort `- [ ] Task 1...` cheapest/quickest first to heaviest last (keep dependencies).
+2. EXECUTE: Start at first `- [ ]`; max 1 search; read only connected files needed (typically 2–5 files; 1–2 in `low credit`). No repo scans, guessed symbols, or `git log`. Edit bottom-up (helpers first, routes/UI last) so pauses stay build-safe; verify every symptom before `[x]`. Short replies.
+   - Normal: finish the approved feature cleanly, or loop consecutive tasks up to ~18–22 actions (stop mid-task only on 2x error or cap).
+   - `low credit` (this turn only): MAX 6–7 actions; 1 small step & pause (never 0 code edits). Stop on 2x error.
+3. CHECKPOINT & 1 CHECK: Flip done to `- [x]` BEFORE checking. Run max 1 check (`tsc --noEmit`, `eslint`, `node --check`, `cargo check`; if `cargo` missing, `git diff --check` + `python3` `{ } ( ) [ ]` check on edited `.rs` in SAME command). NO browsers/Playwright, servers, `build`, `--release`, `wasm`, or tests.
+4. END: CASE A (not done): keep build-safe, update `TODO_CONTINUATION.md` (`- [x]`/`- [ ]`, next files), short RESUME LOG. CASE B (all done): DELETE `TODO_CONTINUATION.md`/`*_CONTINUATION.md` (KEEP `AGENTS.md`), state **TASK COMPLETED**, list manual PR/deploy steps.
 ```
 
 ---
 
-## 𝐍𝐞𝐰-𝐓𝐚𝐬𝐤 𝐅𝐨𝐨𝐭𝐞𝐫 (𝐏𝐚𝐬𝐭𝐞 𝐚𝐭 𝐭𝐡𝐞 𝐛𝐨𝐭𝐭𝐨𝐦 𝐨𝐟 𝐀𝐍𝐘 𝐧𝐞𝐰 𝐭𝐚𝐬𝐤 — 𝐒𝐚𝐦𝐞 𝐂𝐡𝐚𝐭 𝐎𝐑 𝐍𝐞𝐰 𝐂𝐡𝐚𝐭):
-add low credit mode (if below $1) -> Low-credit mode.
-```text
-Follow active creditsafe strictly: use Fast-Track (skip TODO_CONTINUATION.md, MAX 5–7 actions, max 1–2 reads, 0 searches if files named, 1 fast check if code/config changed) if simple for 1 turn; otherwise use Full Workflow (TODO_CONTINUATION.md + Case A/B). Keep code deploy-safe.
-```
-
----
-
-## 𝐂𝐡𝐚𝐭 𝐂𝐨𝐧𝐭𝐢𝐧𝐮𝐚𝐭𝐢𝐨𝐧 & 𝐂𝐫𝐚𝐬𝐡 𝐑𝐞𝐜𝐨𝐯𝐞𝐫𝐲 (𝐏𝐚𝐬𝐭𝐞 𝐀𝐋𝐎𝐍𝐄 𝐭𝐨 𝐫𝐞𝐬𝐮𝐦𝐞 𝐢𝐧 𝐒𝐚𝐦𝐞 𝐂𝐡𝐚𝐭, 𝐍𝐞𝐰 𝐂𝐡𝐚𝐭, 𝐎𝐑 𝐍𝐞𝐰 𝐀𝐜𝐜𝐨𝐮𝐧𝐭)://add low credit mode (if below $1) -> Low-credit mode.
-add low credit mode (if below $1) -> Low-credit mode.
-```text
-Resume strictly per active creditsafe Full Workflow: read TODO_CONTINUATION.md (or git status once if timed out) and max 1–2 target files for the first unchecked - [ ] item, continue consecutively within the action cap with non-breaking edits, checkpoint - [x] BEFORE 1 fast syntax check (NO browser checks/builds), and end with Case A or Case B.
-```
-
-## 𝐒𝐭𝐨𝐩 𝐂𝐨𝐝𝐞 𝐚𝐧𝐝 𝐒𝐚𝐯𝐞 𝐚𝐬 𝐆𝐈𝐓(In V0.app chat):
-```text
-STOP all new coding. Check git status and git diff --stat once: if any partial edit leaves the app broken, cleanly revert only that incomplete edit. Update TODO_CONTINUATION.md with what is done (- [x]) vs remaining (- [ ]), commit and push to the working branch, and print a short RESUME LOG so I can continue in a new account.
-```
----
-
-## //𝐜𝐫𝐞𝐚𝐭𝐢𝐧𝐠 & 𝐦𝐞𝐫𝐠𝐢𝐧𝐠 𝐨𝐟 𝐏𝐑 𝐢𝐧 𝐠𝐢𝐭𝐡𝐮𝐛 𝐫𝐞𝐩𝐨 (𝐟𝐨𝐫 𝐔𝐑𝐋 𝐁𝐚𝐬𝐞𝐝):
-
-```bash
-printf '%s\n' '#!/bin/bash' 'printf "Token: " && read -r T' 'printf "URL: " && read -r U_IN' 'C="${U_IN%/}"; C="${C%.git}"' 'U=$(echo "$C" | cut -d"/" -f4)' 'R=$(echo "$C" | cut -d"/" -f5)' 'B=$(echo "$C" | cut -d"/" -f7-)' 'P="https://"; G="github.com"' '[ -z "$B" ] && B=$(curl -s -H "Authorization: Bearer $T" "${P}api.${G}/repos/${U}/${R}" | grep -o "\"default_branch\": *\"[^\"]*\"" | cut -d"\"" -f4)' 'B="${B:-main}"; BR="v0-$(date +%s)"' 'echo "Repo: $U/$R | Branch: $B"' 'git init -q && git config user.name "$U" && git config user.email "$U@users.noreply.github.com"' 'printf "\npr.sh\ntarget/\ndist/\nnode_modules/\n.next/\n.env*\n" >> .gitignore' 'git remote remove origin 2>/dev/null || true' 'git remote add origin "${P}${T}@${G}/${U}/${R}.git"' 'git fetch -q origin "$B" && git reset --soft -q "origin/$B" && git checkout -q -B "$BR"' 'git add . && git commit -q -m "Update from v0" && git push -q -u origin "$BR"' 'PR=$(curl -s -X POST -H "Authorization: Bearer $T" "${P}api.${G}/repos/${U}/${R}/pulls" -d "{\"title\":\"Update from v0\",\"head\":\"$BR\",\"base\":\"$B\"}")' 'NUM=$(echo "$PR" | grep -o "\"number\": *[0-9]*" | head -n1 | tr -dc "0-9")' 'echo "PR #$NUM -> ${P}${G}/${U}/${R}/pull/${NUM}"' 'sleep 2 && curl -s -X PUT -H "Authorization: Bearer $T" "${P}api.${G}/repos/${U}/${R}/pulls/${NUM}/merge" -d "{\"merge_method\":\"squash\"}" | grep -o "\"merged\": *true" && git push -q origin --delete "$BR"' 'git remote set-url origin "${P}${G}/${U}/${R}.git"' > pr.sh && bash pr.sh
-```
-
----
 
 ## //𝐟𝐨𝐫 𝐜𝐫𝐞𝐚𝐭𝐢𝐧𝐠 𝐳𝐢𝐩 𝐟𝐢𝐥𝐞 𝐞𝐧𝐭𝐢𝐫𝐞𝐥𝐲 𝐮𝐬𝐢𝐧𝐠 𝐯𝐞𝐫𝐜𝐞𝐥 (𝐯𝟎) 𝐭𝐞𝐫𝐦𝐢𝐧𝐚𝐥 -> 𝐞𝐧𝐭𝐢𝐫𝐞 𝐩𝐫𝐨𝐣𝐞𝐜𝐭 𝐢𝐬 𝐝𝐨𝐰𝐧𝐥𝐨𝐚𝐝𝐞𝐝
 
@@ -75,9 +48,6 @@ zip -r project.zip . -x "node_modules/*" "target/*" ".git/*" ".next/*" "dist/*" 
 ```bash
 rm -f project.zip
 ```
-
-
-
 ---
 
 ## 𝗦𝗬𝗦𝗧𝗘𝗠 𝗢𝗩𝗘𝗥𝗥𝗜𝗗𝗘 — 𝗦𝗜𝗡𝗚𝗟𝗘-𝗙𝗜𝗟𝗘 𝗠𝗢𝗗𝗘: (𝗙𝗼𝗿 𝗩𝟬.𝗔𝗣𝗣)
@@ -103,11 +73,14 @@ Notes for V0:
 ## 𝗣𝗥𝗢𝗠𝗣𝗧𝗦:
 
 ```text
-Okay, so now are there any sort of garbage files over here? Like you have seen all the bugs which are fixed and you have done also. Now can you please tell me that in this application if any files are there which are completely useless for this application and which is not at all required? Or any dead codes present in this web app code entirely go through it, check if any code lines have dead codes or unusable, useless ones which are not required by the app itself
+Override creditsafe's no-scan rule for this turn ONLY: inspect `git ls-files` and entry/build configs (`Cargo.toml`, `package.json`, `vercel.json`, `Trunk.toml`, `src/lib.rs`) first, then remove ONLY 100% unreferenced dead files/code while staying strictly deploy-safe (Case A/B).
 ```
 
 ```text
-Now, lastly, I will please tell you to do is that if in this application if any small bugs, the tiniest bugs, whatever bugs and errors which is present in this code entirely, check through each and every code and check if any errors and problems are there, please debug it and fix it accordingly so that it runs like the entire application runs smoothly and very optimized way without having any issues or errors respectively. 
+Do a targeted final bug, crash, and performance sweep across the app's main modules (read `AGENTS.md` and key entry/feature files—allow `git ls-files` once if needed, no aimless full-repo reading):
+1. Check for real bugs only: unhandled errors/panics (`unwrap`/null crashes), broken event handlers, state sync/reset bugs, memory leaks or idle render loops, and strict build/lint errors.
+2. Fix ONLY genuine bugs or clear bottlenecks—do NOT rewrite healthy working code.
+Follow active creditsafe Full Workflow (list any multi-file fixes in `TODO_CONTINUATION.md`, keep edits deploy-safe, checkpoint `[x]` before 1 fast check, Case A/B).
 ```
 ---
 
