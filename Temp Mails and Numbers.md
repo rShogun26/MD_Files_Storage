@@ -25,6 +25,8 @@ https://temp-number.com/temporary-numbers?new24=1
 https://www.dogesms.com/freesms    
 https://temporarynumber.com/en  
 https://smsfast.com/free-numbers  
+https://smstome.com/#countries  
+https://quackr.io/temporary-numbers  
 https://receivesms.co/  
 https://www.smspinverify.com/free-number  
 https://tempsmss.com/  
@@ -35,3 +37,6 @@ https://proxied.com/tools/receive-sms-online/united-states
 https://sms24.me/en  
 https://receive-sms-free.cc/  
 https://receive-smss.live/sms  
+https://mytempsms.com/receive-sms-online/recently-added-phone-number  
+https://tiger-sms.com/free/  
+
