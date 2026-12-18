@@ -1,3 +1,111 @@
+# ZCODE MASTER WORKFLOW (ZERO DOWNLOADS)
+
+## SIMPLE DAILY FLOW
+1. **Model:** Use **`GLM-5.3-Flash`** on **`Low`** thinking. *(Switch to **`GLM-5.4 Low`** only if Flash gets stuck, then switch back.)*
+2. **Keep usage low:** Whenever **`Context windows`** passes **~80K–100K**, type **`/compact`** (or press **`Ctrl+N`** after a task completes).
+3. **Small fix:** Paste notes (+ screenshot) + `[Creditsafe]`.
+4. **Big / multi-task:** Paste notes + `Plan first. [Creditsafe]` -> check `TODO_CONTINUATION.md` -> repeat `Continue next 1 task only. [Creditsafe]` until **`TASK COMPLETED`**.
+5. **Push / PR:** Use `gh_push.ps1` prompt below (~5s) -> check **GitHub Actions** (~60s) -> if Red ❌ run CI fix prompt; if Green ✅ merge PR on GitHub (Vercel deploys cleanly).
+*(Sync rule: If you ever merge PRs on GitHub made outside ZCode, download a fresh ZIP before continuing in ZCode.)*
+
+---
+
+## 1. ZCODE CREDITSAVE (Save in `.zcode/commands/creditsafe.md`)
+
+# Creditsafe (ZCode Same-Chat + Built-In PowerShell Push/PR + Zero Downloads)
+
+Keep same-chat context ultra-small, push/PR fast (<10s), and keep code 100% clean for remote deployment gates (Vercel, Cloudflare, etc.).
+
+## Environment Reality (PERMANENT)
+- User has **NO `git` CLI, NO `python`, NO `node`, and NO local build/compiler/test/browser tools** (`cargo`, `rustc`, `trunk`, `npm/pnpm/bun`, `wrangler`, dev servers) and will NOT download any tools.
+- NEVER run or probe `git`, `python`, `python3`, `node`, `cargo`, `rustc`, `trunk`, builds, dev servers, test suites, or headless/browser agents.
+- NEVER spawn background sub-agents, write temp push scripts, or push files via GitHub MCP.
+- NEVER push to GitHub or create a PR automatically—ONLY push/PR when the user explicitly asks to push or open a PR. (Works cleanly for local-only projects with no GitHub repo.)
+- Use GitHub MCP strictly READ-ONLY to inspect failed GitHub Actions logs (or create an empty branch) when asked.
+- When asked to push or open a PR (<10s): read `owner/repo` and `branch` from `AGENTS.md` if listed (else ask once if unknown), and run ONE built-in PowerShell command: `powershell -NoProfile -ExecutionPolicy Bypass -File C:\Users\USER\.zcode\gh_push.ps1 <owner/repo> <branch> [--pr <new-branch> "<title>"] <changed-file-paths>` (push ONLY files edited in this turn).
+
+## Same-Chat Triggers
+- `Plan first` / `Refine`: Do NOT edit code yet—read `AGENTS.md` + max 3–4 targeted slices (`rg -n` + 40–60 lines), decode rough notes into an exact, ordered `TODO_CONTINUATION.md` (`## Goal`, `- [ ] Task 1...` with `file:line`/function targets and clear expected behavior, `## Changes & Status`; ask 1 short question only if a requirement is unclear), and wait for user approval.
+- `Continue` / `Continue next 1 task`: Reuse files/details ALREADY seen in this chat (do NOT re-read `AGENTS.md`, `TODO_CONTINUATION.md`, or unchanged files unless compacted). Sync `[x]` if the prior turn stopped mid-output, then finish **ONLY the next 1 unchecked `- [ ]` task** and stop.
+- New tasks (without `Plan first`): Tiny 1–2 file fix = edit directly (skip `TODO_CONTINUATION.md`). Multi-task = create compact `TODO_CONTINUATION.md` first, then finish **Task 1 only** and stop.
+
+## Strict Same-Chat Token Caps
+- **MAX 2–3 new tool reads/searches per turn** (3–4 slices max during `Plan first`; NEVER explore 10–18 items). Use `rg -n` + **40–60 line slices only**—NEVER read whole large files.
+- Edit bottom-up (helpers/types first, UI/routes last) so partial progress stays valid. Keep replies to **1–2 lines max** (or concise checklist bullets during `Plan first`). Stop after 2 failed tries on the same error.
+
+## Pre-Deploy Safety Gate (Mandatory After Code Edits)
+1. **Mental Diff Audit (0 extra reads):** Carefully verify your own diff against strict production build gates (Vercel / Cloudflare / CI):
+   - Balanced `{ } ( ) [ ]` delimiters, quotes, and JSX/HTML/RSX tags
+   - Exact types, imports/exports, module paths, and lockfile sync (`--locked` / frozen-lockfile — never alter `package.json`/`Cargo.toml` deps carelessly)
+   - Zero unused imports/variables/dead code (prevents strict ESLint / `tsc` / Rust `-D warnings` deploy failures)
+   - Host & framework rules: proper `'use client'`/SSR/Edge-runtime boundaries (Next.js / Cloudflare Workers), and Rust/Leptos 0.7+ `Send` rules (`RwSignal`/`StoredValue::new_local`/`Arc`; NEVER capture `Rc`/`RefCell` inside `view!` `move ||` closures)
+   - Existing deploy/routing configs remain valid (`vercel.json`, `wrangler.toml`, `next.config.*`, `Trunk.toml`)
+2. Flip completed tasks to `- [x]` (plus next `file:line` target) in `TODO_CONTINUATION.md`.
+3. Run **MAX 1** lightweight PowerShell delimiter-balance check (`{ } ( ) [ ]`) on edited code files ONLY if code/logic changed (skip on pure CSS/text edits).
+4. If all tasks are `[x]`, delete `TODO_CONTINUATION.md` (keep `AGENTS.md`) and reply **TASK COMPLETED**.
+
+---
+
+## 2. ONE-TIME REPO TAG (`AGENTS.md`)
+
+Add `GitHub: [username/repo] (branch: [your-branch])` as 1 line inside `AGENTS.md` (create a compact `AGENTS.md` if missing). [Creditsafe]
+
+---
+
+## 3. EVERYDAY ZCODE PROMPTS
+
+Small fix (local only):
+[Describe your fix]. [Creditsafe]
+
+Big / multi-task rough notes (Step 1 — Plan):
+[Paste your rough notes + screenshot]
+
+Plan first. [Creditsafe]
+
+Big / multi-task (Step 2 — Execute 1 task at a time):
+Continue next 1 task only. [Creditsafe]
+*(Add `low credit` at the end ONLY if daily quota is nearly out.)*
+
+Push directly to your branch (no PR):
+Push only the files changed in this turn using gh_push.ps1. [Creditsafe]
+
+Open a new PR (into your base branch in `AGENTS.md`):
+Open a new PR with only the files changed in this turn using gh_push.ps1, and give me the PR link. [Creditsafe]
+
+Open a PR using a custom branch name:
+Open a new PR from custom branch [custom-name] into [base-branch] with only the files changed in this turn using gh_push.ps1. [Creditsafe]
+
+Create a brand-new custom working branch (no PR yet):
+Create a new branch `[custom-name]` from `[base-branch]` using GitHub MCP, and update the `GitHub:` line in `AGENTS.md` to `(branch: [custom-name])`. [Creditsafe]
+
+Fix failed GitHub Actions CI automatically:
+Check the latest failed GitHub Actions run via GitHub MCP, fix all compiler errors cleanly, and push the fixed files using gh_push.ps1. [Creditsafe]
+
+---
+
+## 4. SPECIAL ZCODE PROMPTS
+
+Dead-file & unused-code cleanup:
+Plan first — inspect `AGENTS.md` and entry/build configs (`Cargo.toml`, `package.json`, `vercel.json`, `Trunk.toml`, `src/lib.rs`) using PowerShell directory listing / `rg` (do NOT run git). List ONLY 100% unreferenced dead files or dead code into `TODO_CONTINUATION.md` without deleting anything yet so I can approve before removal. [Creditsafe]
+
+Final bug, crash & performance sweep:
+Plan first — do a targeted bug, crash, and performance sweep across the app's main modules using `AGENTS.md` and targeted `rg` searches (no aimless full-file reads, no git). List ONLY genuine bugs (unhandled errors/`unwrap` panics, broken handlers, state sync glitches, idle render loops, strict build/lint errors) into `TODO_CONTINUATION.md` without editing healthy working code. [Creditsafe]
+
+Fix Chrome DevTools (F12) Lighthouse Performance directly:
+Read my Chrome Lighthouse Performance diagnostics and insights below (desktop & mobile). Fix ONLY the real performance bottlenecks cleanly without altering visual design or accessibility—ignore unrelated files. [Creditsafe]
+
+[PASTE LIGHTHOUSE PERFORMANCE DIAGNOSTICS / INSIGHTS HERE]
+
+Single-File Mode (1 standalone file like `.tex` / `.md` without touching app code):
+Create ONLY ONE file at `[exact_filename.ext]` with the complete requested content (no placeholders or truncation). Do NOT inspect, modify, or scaffold any other project files, run no checks, and confirm in 1 short sentence.
+
+TASK: [Insert your exact request here]
+
+
+
+
+
+
 ## 𝐜𝐫𝐞𝐝𝐢𝐭𝐬𝐚𝐟𝐞
 
 ```text
