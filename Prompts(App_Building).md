@@ -1,17 +1,16 @@
-# ZCODE MASTER WORKFLOW (ZERO DOWNLOADS)
 
-## SIMPLE DAILY FLOW
-1. **Model:** Use **`GLM-5.3-Flash`** on **`Low`** thinking. *(Switch to **`GLM-5.4 Low`** only if Flash gets stuck, then switch back.)*
-2. **Keep usage low:** Whenever **`Context windows`** passes **~80K–100K**, type **`/compact`** (or press **`Ctrl+N`** after a task completes).
-3. **Small fix:** Paste notes (+ screenshot) + `[Creditsafe]`.
-4. **Big / multi-task:** Paste notes + `Plan first. [Creditsafe]` -> check `TODO_CONTINUATION.md` -> repeat `Continue next 1 task only. [Creditsafe]` until **`TASK COMPLETED`**.
-5. **Push / PR:** Use `gh_push.ps1` prompt below (~5s) -> check **GitHub Actions** (~60s) -> if Red ❌ run CI fix prompt; if Green ✅ merge PR on GitHub (Vercel deploys cleanly).
-*(Sync rule: If you ever merge PRs on GitHub made outside ZCode, download a fresh ZIP before continuing in ZCode.)*
+# ZCode Master Workflow *(Zero Downloads)*
+
+### Daily Rules *(Quick Check)*
+1. **Model:** Keep **`GLM-5.3-Flash`** on **`Low`** thinking *(switch to **`GLM-5.4 Low`** only if Flash gets stuck, then switch back)*.
+2. **Keep usage low:** Whenever **`Context windows`** passes **~80K–100K**, type **`/compact`** *(or press **`Ctrl+N`** once a whole task finishes)*.
+3. **GitHub & Local Sync:** If you ever merge PRs on GitHub made outside ZCode, download a fresh ZIP before continuing in ZCode.
 
 ---
 
-## 1. ZCODE CREDITSAVE (Save in `.zcode/commands/creditsafe.md`)
+### 1. Creditsafe File *(Save in `.zcode/commands/creditsafe.md`)*
 
+```markdown
 # Creditsafe (ZCode Same-Chat + Built-In PowerShell Push/PR + Zero Downloads)
 
 Keep same-chat context ultra-small, push/PR fast (<10s), and keep code 100% clean for remote deployment gates (Vercel, Cloudflare, etc.).
@@ -43,69 +42,81 @@ Keep same-chat context ultra-small, push/PR fast (<10s), and keep code 100% clea
 2. Flip completed tasks to `- [x]` (plus next `file:line` target) in `TODO_CONTINUATION.md`.
 3. Run **MAX 1** lightweight PowerShell delimiter-balance check (`{ } ( ) [ ]`) on edited code files ONLY if code/logic changed (skip on pure CSS/text edits).
 4. If all tasks are `[x]`, delete `TODO_CONTINUATION.md` (keep `AGENTS.md`) and reply **TASK COMPLETED**.
+```
 
 ---
 
-## 2. ONE-TIME REPO TAG (`AGENTS.md`)
+### 2. One-Time Setup Prompts
 
+**A. Create `gh_push.ps1` *(Once on your PC — Built-In PowerShell, Zero Downloads)*:**
+```text
+Create a reusable Windows PowerShell script at `C:\Users\USER\.zcode\gh_push.ps1` (do NOT edit project files). Silently read the GitHub Bearer token from `C:\Users\USER\.zcode\cli\config.json` (never print it), parse `$args` for `<owner/repo> <base_branch> [--pr <new_branch> <pr_title>] <file1> [file2 ...]` (support both `-pr` and `--pr`), and use `[IO.File]::ReadAllBytes`, `[Convert]::ToBase64String`, and `Invoke-RestMethod` against the GitHub Git Data API (blob -> tree -> commit -> update branch or create branch + PR) so small and 791KB files push in 1 fast atomic commit. Verify syntax with PowerShell's parser.
+```
+
+**B. Add Repo & Branch Tag to `AGENTS.md` *(Once Per Repo)*:**
+```text
 Add `GitHub: [username/repo] (branch: [your-branch])` as 1 line inside `AGENTS.md` (create a compact `AGENTS.md` if missing). [Creditsafe]
-
+```
 ---
 
-## 3. EVERYDAY ZCODE PROMPTS
+### 3. Everyday ZCode Prompts
 
-Small fix (local only):
+**Small 1–2 file fix *(Local only)*:**
+```text
 [Describe your fix]. [Creditsafe]
+```
 
-Big / multi-task rough notes (Step 1 — Plan):
+**Big / messy multi-task notes *(Step 1 — Plan first)*:**
+```text
 [Paste your rough notes + screenshot]
 
 Plan first. [Creditsafe]
+```
 
-Big / multi-task (Step 2 — Execute 1 task at a time):
+**Execute planned tasks *(Step 2 — 1 task at a time)*:**
+```text
 Continue next 1 task only. [Creditsafe]
-*(Add `low credit` at the end ONLY if daily quota is nearly out.)*
+```
 
-Push directly to your branch (no PR):
+**Push directly to your working branch *(No PR)*:**
+```text
 Push only the files changed in this turn using gh_push.ps1. [Creditsafe]
+```
 
-Open a new PR (into your base branch in `AGENTS.md`):
+**Open a new PR *(Into your base branch in `AGENTS.md`)*:**
+```text
 Open a new PR with only the files changed in this turn using gh_push.ps1, and give me the PR link. [Creditsafe]
+```
 
-Open a PR using a custom branch name:
-Open a new PR from custom branch [custom-name] into [base-branch] with only the files changed in this turn using gh_push.ps1. [Creditsafe]
-
-Create a brand-new custom working branch (no PR yet):
-Create a new branch `[custom-name]` from `[base-branch]` using GitHub MCP, and update the `GitHub:` line in `AGENTS.md` to `(branch: [custom-name])`. [Creditsafe]
-
-Fix failed GitHub Actions CI automatically:
+**Fix failed GitHub Actions CI automatically:**
+```text
 Check the latest failed GitHub Actions run via GitHub MCP, fix all compiler errors cleanly, and push the fixed files using gh_push.ps1. [Creditsafe]
+```
 
 ---
 
-## 4. SPECIAL ZCODE PROMPTS
+### 4. Special ZCode Prompts
 
-Dead-file & unused-code cleanup:
+**Dead-file & unused-code cleanup:**
+```text
 Plan first — inspect `AGENTS.md` and entry/build configs (`Cargo.toml`, `package.json`, `vercel.json`, `Trunk.toml`, `src/lib.rs`) using PowerShell directory listing / `rg` (do NOT run git). List ONLY 100% unreferenced dead files or dead code into `TODO_CONTINUATION.md` without deleting anything yet so I can approve before removal. [Creditsafe]
+```
 
-Final bug, crash & performance sweep:
+**Final bug, crash & performance sweep:**
+```text
 Plan first — do a targeted bug, crash, and performance sweep across the app's main modules using `AGENTS.md` and targeted `rg` searches (no aimless full-file reads, no git). List ONLY genuine bugs (unhandled errors/`unwrap` panics, broken handlers, state sync glitches, idle render loops, strict build/lint errors) into `TODO_CONTINUATION.md` without editing healthy working code. [Creditsafe]
+```
 
-Fix Chrome DevTools (F12) Lighthouse Performance directly:
+**Fix Chrome DevTools (F12) Lighthouse Performance directly:**
+```text
 Read my Chrome Lighthouse Performance diagnostics and insights below (desktop & mobile). Fix ONLY the real performance bottlenecks cleanly without altering visual design or accessibility—ignore unrelated files. [Creditsafe]
 
 [PASTE LIGHTHOUSE PERFORMANCE DIAGNOSTICS / INSIGHTS HERE]
+```
 
-Single-File Mode (1 standalone file like `.tex` / `.md` without touching app code):
-Create ONLY ONE file at `[exact_filename.ext]` with the complete requested content (no placeholders or truncation). Do NOT inspect, modify, or scaffold any other project files, run no checks, and confirm in 1 short sentence.
+---
 
-TASK: [Insert your exact request here]
-
-
-
-
-
-
+# For v0.app
 ## 𝐜𝐫𝐞𝐝𝐢𝐭𝐬𝐚𝐟𝐞
 
 ```text
