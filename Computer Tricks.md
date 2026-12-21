@@ -263,55 +263,40 @@ How to Safely Delete hiberfil.sys
 
 ## 7. Master Setup Guide: Fixing D-Link DIR-615 Sleep/Wake Internet Glitches
 
-### Why this problem happens:
-When a PC wakes from sleep, it bursts DNS and connection queries. The D-Link DIR-615 (32 MB RAM) crashes when its internal DNS hits 150 concurrent queries or its NAT memory table hits 2,048 connections (`nf_conntrack: table full`), while Wi-Fi idle timeouts drop the repeater link.
+### Why this happens:
+On wake-up, DNS bursts and DHCP delays crash the DIR-615's lightweight DNS (150 limit) and NAT table (2,048 limit), while `Auto` Wi-Fi channels and IPv6 timeouts cause frequent drops and wake-up freezes.
 
 ---
 
-### Part 1: D-Link Router Settings (`192.168.1.1`)
-
-#### 1. Turn Off DNS Relay (Stops Internal DNS Crashes)
-* Go to: **Settings** > **Network** (IPv4 and IPv6 tab).
-* Under *Dynamic IP Addresses*, toggle **DNS relay** to **OFF**.
-* Click **Apply**.
-
-#### 2. Configure Public Name Servers (Hands Fast DNS Directly to PC)
-* Go to: **Settings** > **Internet** > **DNS**.
-* Under **IPv4**, toggle **Manual** to **ON**.
-* Under *Name Servers (IPv4)*, add:
-  * `1.1.1.1`
-  * `8.8.8.8`
-* *(Keep IPv6 Manual OFF).*
-* Click **Apply**.
-
-#### 3. Disable UPnP (Stops Port-Mapping Timeouts)
-* Go to: **Functions** > **UPnP**.
-* Toggle **Enable UPnP** to **OFF**.
-* Click **Apply**.
-
-#### 4. Stabilize Wi-Fi Link & Prevent Sleep Disconnects
-* Go to: **Functions** > **Wi-Fi** > **Additional**:
-  * **Bandwidth:** Change to **`20 MHz`**.
-  * **Drop Multicast:** Toggle to **ON**.
-  * **Station Keep Alive (in seconds):** Change from `0` to **`30`** *(prevents idle disconnects while PC sleeps)*.
-* Click **Apply**.
-
-#### 5. Reboot Router
-* Go to: **Management** > **Reboot**.
-
-
-#### 6. Flush DNS Cache
-* Open Command Prompt and run:
-  ```cmd
-  ipconfig /flushdns
-  ```
+### Part 1: D-Link Router (`192.168.1.1`)
+1. **DNS Relay:** **Settings > Network** (*IPv4 & IPv6 tabs*) → Toggle **DNS relay** to **OFF** → **Apply**.
+2. **Public DNS:** **Settings > Internet > DNS** → Under *IPv4*, set **Manual** to **ON**, add `1.1.1.1` and `8.8.8.8` *(keep IPv6 Manual OFF)* → **Apply**.
+3. **UPnP:** **Functions > UPnP** → Toggle **OFF** → **Apply**.
+4. **Wi-Fi Stability:** **Functions > Wi-Fi > Additional** → Set **Bandwidth** to `20 MHz`, **Drop Multicast** to `ON`, **Station Keep Alive** to `30` *(prevents idle drops)*, **Short GI** to `Disable` → **Apply**.
+5. **Reboot:** **Management > Reboot**.
 
 ---
 
-### Part 3: Main Upstream Router (`Spyfiber` @ `192.168.0.1`)
+### Part 2: Windows PC (Instant Wake-Up & No Glitch)
+1. Press **Win + R** → type `ncpa.cpl` → right-click active adapter (**Ethernet** or **Wi-Fi**) → **Properties**.
+2. **Uncheck** *Internet Protocol Version 6 (TCP/IPv6)* *(stops fallback delay)*.
+3. Open *Internet Protocol Version 4 (TCP/IPv4)* → **Properties** → set **Static IP & DNS**:
+   * **IP address:** `192.168.1.113`
+   * **Subnet mask:** `255.255.255.0`
+   * **Default gateway:** `192.168.1.1`
+   * **Preferred / Alternate DNS:** `1.1.1.1` / `8.8.8.8`
+4. Open CMD and flush DNS:
+   ```cmd
+   ipconfig /flushdns
+   ```
 
-* Log into `192.168.0.1` > **WLAN / 2.4G Wireless**.
-* Change **Channel** from *Auto (7)* to a fixed **`1`** or **`6`** at **`20 MHz`** to eliminate RF packet corruption (`MIC errors`) and 25-second roaming drops.
+---
+
+### Part 3: Main TP-Link Router (`Spyfiber` @ `192.168.0.1`)
+* Go to: **Advanced > Wireless > Wireless Settings**.
+* **2.4GHz Channel:** Change from `Auto` to **`1`** or **`6`**.
+* **2.4GHz Channel Width:** Change from `20/40MHz` to **`20MHz`**.
+* Click **Save** *(eliminates MIC errors and roaming drops)*.
 
 ---
 
